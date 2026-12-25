@@ -4,6 +4,7 @@ import com.fcitu.smartfix.data.remote.firebase.dto.UserDto
 import com.fcitu.smartfix.data.remote.mapper.toEntity
 import com.fcitu.smartfix.domain.entity.User
 import com.fcitu.smartfix.domain.exception.UnauthorizedException
+import com.fcitu.smartfix.domain.exception.UserNotRegisteredException
 import com.fcitu.smartfix.domain.model.UserRole
 import com.fcitu.smartfix.domain.repository.AuthRepository
 import com.fcitu.smartfix.domain.repository.AuthState
@@ -36,9 +37,10 @@ class AuthRepositoryImpl(
             saveSessionLocally(user)
             return user
         } catch (e: FirebaseAuthInvalidUserException) {
-            throw UnauthorizedException("Email not registered")
+            // Account deleted or disabled in Firebase
+            throw UserNotRegisteredException()
         } catch (e: FirebaseAuthInvalidCredentialsException) {
-            throw UnauthorizedException("Incorrect email or password")
+            throw UnauthorizedException()
         }
     }
 
