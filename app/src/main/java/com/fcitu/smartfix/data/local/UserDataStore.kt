@@ -37,9 +37,11 @@ class UserDataStore(
             p[USER_ROLE] = role.name
             p[USER_ID] = userId
             p[CACHED_NAME] = cachedName
-
+            // A successful session means the first-launch flow has been completed
+            p[IS_FIRST_LAUNCH] = false
         }
     }
+
     val isLoggedIn: Flow<Boolean> = context.dataStore.data.map { it[IS_LOGGED_IN] ?: false }
     val userRole: Flow<UserRole?> =
         context.dataStore.data.map { it[USER_ROLE]?.let { r -> UserRole.valueOf(r) } }
@@ -49,7 +51,18 @@ class UserDataStore(
         context.dataStore.edit { it[PHONE_VERIFIED] = verified }
     }
     val cachedName: Flow<String?> = context.dataStore.data.map { it[CACHED_NAME] }
-    val isFirstLaunch: Flow<Boolean?> = context.dataStore.data.map { it[IS_FIRST_LAUNCH] }
+
+    /**
+     * True until the user completes the first-launch flow (first successful login).
+     * Missing value counts as true. Intentionally NOT cleared on logout so the app
+     * does not treat a returning user as a brand-new one.
+     */
+    val isFirstLaunch: Flow<Boolean> = context.dataStore.data.map { it[IS_FIRST_LAUNCH] ?: true }
+
+    suspend fun markFirstLaunchDone() {
+        context.dataStore.edit { it[IS_FIRST_LAUNCH] = false }
+    }
+
     suspend fun clearSession() {
         context.dataStore.edit { p ->
             p.remove(IS_LOGGED_IN)
@@ -57,5 +70,8 @@ class UserDataStore(
             p.remove(USER_ID)
             p.remove(CACHED_NAME)
             p.remove(PHONE_VERIFIED)
+            // NOTE: IS_FIRST_LAUNCH is intentionally NOT removed here;
+            // it must survive logout so the app does not treat the user as first-time again.
         }
-    }}
+    }
+}

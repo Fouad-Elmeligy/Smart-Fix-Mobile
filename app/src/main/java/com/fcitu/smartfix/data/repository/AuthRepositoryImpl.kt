@@ -17,14 +17,13 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
-import kotlin.uuid.ExperimentalUuidApi
 
 class AuthRepositoryImpl(
     private val auth: FirebaseAuth,
     private val firestore: FirebaseFirestore,
     private val identityRepository: IdentityRepository
 ) : AuthRepository {
-    @OptIn(ExperimentalUuidApi::class)
+
     override suspend fun login(
         email: String,
         password: String
@@ -55,7 +54,8 @@ class AuthRepositoryImpl(
     }
 
     override suspend fun logout() {
-        TODO("Not yet implemented")
+        auth.signOut()
+        identityRepository.clearSession()
     }
 
     override suspend fun resetPassword(email: String) {
@@ -63,9 +63,8 @@ class AuthRepositoryImpl(
     }
 
     override suspend fun sendEmailVerification() {
-      TODO()
+        TODO()
     }
-
 
     override fun isEmailVerified(): Boolean {
         TODO("Not yet implemented")
@@ -111,7 +110,7 @@ class AuthRepositoryImpl(
 
     private suspend fun saveSessionLocally(user: User) {
         identityRepository.saveSession(
-           role =  user.role,
+            role = user.role,
             isLoggedIn = true,
             userId = user.id,
             cachedName = user.firstName,

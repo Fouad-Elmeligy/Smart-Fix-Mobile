@@ -17,6 +17,7 @@ interface IdentityRepository {
     suspend fun getCachedName(): String?
 
     suspend fun setPhoneVerified(verified: Boolean)
-    suspend fun getIsFirstLaunch(): Boolean?
+    suspend fun getIsFirstLaunch(): Boolean
+    suspend fun markFirstLaunchDone()
     suspend fun clearSession()
 }

@@ -30,7 +30,13 @@ class IdentityRepositoryImpl(
         userDataStore.setPhoneVerified(verified)
     }
 
-    override suspend fun getIsFirstLaunch(): Boolean? = userDataStore.isFirstLaunch.firstOrNull()
+    override suspend fun getIsFirstLaunch(): Boolean =
+        userDataStore.isFirstLaunch.firstOrNull() ?: true
+
+    override suspend fun markFirstLaunchDone() {
+        userDataStore.markFirstLaunchDone()
+    }
+
     override suspend fun clearSession() {
         userDataStore.clearSession()
     }
