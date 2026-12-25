@@ -111,7 +111,7 @@ class AuthRepositoryImpl(
 
     private suspend fun saveSessionLocally(user: User) {
         identityRepository.saveSession(
-            user.role,
+           role =  user.role,
             isLoggedIn = true,
             userId = user.id,
             cachedName = user.firstName,

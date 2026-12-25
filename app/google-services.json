@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "852883234386",
+    "firebase_url": "https://smart-fix-52fbf-default-rtdb.europe-west1.firebasedatabase.app",
+    "project_id": "smart-fix-52fbf",
+    "storage_bucket": "smart-fix-52fbf.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:852883234386:android:d72711911ed1f5dfcbc98b",
+        "android_client_info": {
+          "package_name": "com.fcitu.smartfix"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyConyeqcnyr2SYA8v1wZD67-57lrq8ObpE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

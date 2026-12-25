@@ -15,13 +15,20 @@ class IdentityRepositoryImpl(
         isLoggedIn: Boolean,
         userId: String,
         cachedName: String,
-    ) = userDataStore.saveSession(role, isLoggedIn, userId, cachedName,  isLoggedIn)
+    ) = userDataStore.saveSession(
+        role = role,
+        isLoggedIn = isLoggedIn,
+        userId = userId,
+        cachedName = cachedName,
+    )
 
     override fun getIsLoggedIn(): Flow<Boolean> = userDataStore.isLoggedIn
     override fun getUserRole(): Flow<UserRole?> = userDataStore.userRole
     override suspend fun getUserId(): String? = userDataStore.userId.firstOrNull()
     override suspend fun getCachedName(): String? = userDataStore.cachedName.firstOrNull()
-    override suspend fun setPhoneVerified(verified: Boolean) { userDataStore.setPhoneVerified(verified) }
+    override suspend fun setPhoneVerified(verified: Boolean) {
+        userDataStore.setPhoneVerified(verified)
+    }
 
     override suspend fun getIsFirstLaunch(): Boolean? = userDataStore.isFirstLaunch.firstOrNull()
     override suspend fun clearSession() {

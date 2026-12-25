@@ -31,17 +31,15 @@ class UserDataStore(
         isLoggedIn: Boolean,
         userId: String,
         cachedName: String,
-        isFirstLaunch: Boolean
     ) {
         context.dataStore.edit { p ->
             p[IS_LOGGED_IN] = isLoggedIn
             p[USER_ROLE] = role.name
             p[USER_ID] = userId
             p[CACHED_NAME] = cachedName
-            p[IS_FIRST_LAUNCH] = isFirstLaunch
+
         }
     }
-
     val isLoggedIn: Flow<Boolean> = context.dataStore.data.map { it[IS_LOGGED_IN] ?: false }
     val userRole: Flow<UserRole?> =
         context.dataStore.data.map { it[USER_ROLE]?.let { r -> UserRole.valueOf(r) } }
