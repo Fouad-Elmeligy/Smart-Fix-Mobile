@@ -31,29 +31,31 @@ class SplashViewModel(
     }
 
     private fun resolveSession(minimumDurationMs: Long) {
-        // Cancel any stale resolution still in flight (e.g. a previous attempt
-        // stuck on a slow network) so it can never emit a late navigation effect.
         resolveJob?.cancel()
         resolveJob = tryToExecute(
             onStart = {
-                updateState { it.copy(isLoading = true, showConnectionError = false) }
+                updateState { it.copy(isLoading = true, showConnectionError = false, errorMessage = null) }
             },
             execute = { resolveStartDestination(minimumDurationMs) },
             onSuccess = ::navigate,
-            // Fix 1 + 3: any failure (network or otherwise) shows the Retry
-            // screen. It never navigates to Login while the user is still
-            // authenticated, and it never logs the user out because of a
-            // network failure. CancellationException never reaches here:
-            // CoroutineExceptionHandler treats it as normal cancellation when
-            // the screen is disposed.
-            onError = {
-                updateState { it.copy(isLoading = false, showConnectionError = true) }
-            }
+            onError = ::onResolveError
         )
     }
 
-    // Fix 4 + 5: 8s timeout, and verification runs in parallel with the
-    // minimum splash duration instead of after it.
+    private fun onResolveError(throwable: Throwable) {
+        updateState {
+            it.copy(
+                isLoading = false,
+                showConnectionError = true,
+                errorMessage = if (throwable is NoNetworkException || throwable is SplashRetryException) {
+                    null
+                } else {
+                    GENERIC_ERROR_MESSAGE
+                }
+            )
+        }
+    }
+
     private suspend fun resolveStartDestination(minimumDurationMs: Long): SplashDestination {
         return withTimeoutOrNull(SPLASH_TIMEOUT_MS) {
             coroutineScope {
@@ -69,30 +71,23 @@ class SplashViewModel(
         if (authState !is AuthState.Authenticated) return SplashDestination.LOGIN
         val uid = authState.userId
 
-        // Fix 2: trust the cached session only if it belongs to the same uid.
         val cachedUserId = identityRepository.getUserId()
         val cachedRole = identityRepository.getUserRole().first()
         if (cachedRole != null && cachedUserId == uid) return cachedRole.toDestination()
 
-        // Cache is empty or belongs to another account -> Firestore fallback.
         val user = try {
             authRepository.getCurrentUser()
         } catch (e: CancellationException) {
             throw e
         } catch (e: NoNetworkException) {
-            // Fix 1: network failure -> Retry, never logout.
             throw SplashRetryException()
         }
 
         if (user == null) {
-            // The profile is genuinely gone from the server: clear the stale
-            // Firebase + DataStore session so we don't loop here every launch.
             authRepository.logout()
             return SplashDestination.LOGIN
         }
 
-        // Re-cache the recovered session (with the correct uid) so the next
-        // launch takes the fast path.
         identityRepository.saveSession(
             role = user.role,
             isLoggedIn = true,
@@ -124,12 +119,12 @@ class SplashViewModel(
         TECHNICIAN_HOME,
     }
 
-    // Fix 3: retryable failure marker - routes execution to onError (Retry UI).
     private class SplashRetryException : Exception()
 
     private companion object {
         const val SPLASH_DURATION_MS = 1500L
         const val NO_MINIMUM_DURATION = 0L
         const val SPLASH_TIMEOUT_MS = 8_000L
+        const val GENERIC_ERROR_MESSAGE = "Something went wrong. Please try again"
     }
 }

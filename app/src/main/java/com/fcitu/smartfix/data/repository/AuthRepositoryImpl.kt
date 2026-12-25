@@ -46,7 +46,6 @@ class AuthRepositoryImpl(
         val authResult = try {
             auth.signInWithEmailAndPassword(email, password).await()
         } catch (e: FirebaseAuthInvalidUserException) {
-            // Deleted or disabled account in Firebase
             if (e.errorCode == ERROR_USER_DISABLED) throw UserDisabledException()
             throw UserNotRegisteredException()
         } catch (e: FirebaseAuthInvalidCredentialsException) {
@@ -78,7 +77,6 @@ class AuthRepositoryImpl(
         val authResult = try {
             auth.createUserWithEmailAndPassword(email, password).await()
         } catch (e: FirebaseAuthWeakPasswordException) {
-            // Must be caught before FirebaseAuthInvalidCredentialsException (its parent)
             throw WeakPasswordException(e.reason)
         } catch (e: FirebaseAuthUserCollisionException) {
             throw EmailAlreadyInUseException()
@@ -106,13 +104,22 @@ class AuthRepositoryImpl(
         )
 
         try {
-            firestore.collection("users").document(uid).set(userDto).await()
+            val batch = firestore.batch()
+            batch.set(firestore.collection("users").document(uid), userDto)
             if (role == UserRole.TECHNICIAN) {
-                createTechnicianDocument(uid, firstName, lastName, phone, email)
+                batch.set(
+                    firestore.collection("technicians").document(uid),
+                    buildTechnicianDocument(uid, firstName, lastName, phone, email)
+                )
             }
+            batch.commit().await()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: FirebaseFirestoreException) {
+            deleteJustCreatedAuthUser()
             throw mapFirestoreException(e)
         } catch (e: IOException) {
+            deleteJustCreatedAuthUser()
             throw NoNetworkException()
         }
 
@@ -192,17 +199,13 @@ class AuthRepositoryImpl(
         } catch (e: CancellationException) {
             throw e
         } catch (e: NoNetworkException) {
-            // Network failure is retryable: the profile may still exist, so the
-            // caller must retry instead of treating this as "no user" and
-            // logging the user out of a perfectly valid session.
+            throw e
+        } catch (e: UnauthorizedException) {
             throw e
         } catch (e: Exception) {
-            // Profile genuinely missing or unreadable -> no profile.
             null
         }
     }
-
-    // Helpers ──────────────────────────────────────────────────────────────────
 
     private suspend fun fetchUserFromFirestore(uid: String): User {
         val doc = try {
@@ -241,26 +244,35 @@ class AuthRepositoryImpl(
         )
     }
 
-    private suspend fun createTechnicianDocument(
-        uid: String, firstName: String, lastName: String, phone: String, email: String,
-    ) {
-        val techData = mapOf(
-            "userId" to uid,
-            "serviceCategory" to "ELECTRICITY",
-            "isAvailable" to false,
-            "isOnJob" to false,
-            "yearsOfExperience" to 0,
-            "bio" to "",
-            "rating" to 0.0,
-            "reviewCount" to 0,
-            "completedJobs" to 0,
-            "firstName" to firstName,
-            "lastName" to lastName,
-            "phone" to phone,
-            "email" to email,
-        )
-        firestore.collection("technicians").document(uid).set(techData).await()
+    private suspend fun deleteJustCreatedAuthUser() {
+        try {
+            auth.currentUser?.delete().await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Best-effort: the Firestore side is already clean because the
+            // batch is atomic. If deletion fails, the next register attempt
+            // with the same email surfaces EmailAlreadyInUseException.
+        }
     }
+
+    private fun buildTechnicianDocument(
+        uid: String, firstName: String, lastName: String, phone: String, email: String,
+    ): Map<String, Any> = mapOf(
+        "userId" to uid,
+        "serviceCategory" to "ELECTRICITY",
+        "isAvailable" to false,
+        "isOnJob" to false,
+        "yearsOfExperience" to 0,
+        "bio" to "",
+        "rating" to 0.0,
+        "reviewCount" to 0,
+        "completedJobs" to 0,
+        "firstName" to firstName,
+        "lastName" to lastName,
+        "phone" to phone,
+        "email" to email,
+    )
 
     private companion object {
         const val ERROR_USER_DISABLED = "ERROR_USER_DISABLED"

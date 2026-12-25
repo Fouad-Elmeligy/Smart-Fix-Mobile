@@ -21,10 +21,11 @@ import com.fcitu.smartfix.R
 import com.fcitu.smartfix.ui.designSystem.components.button.Button
 import com.fcitu.smartfix.ui.designSystem.components.text.Text
 
-// Shared "no internet" state screen used by Splash, Customer Home,
-// My Orders and Technician Home.
 @Composable
-fun NetworkOutageScreen(onTryAgain: () -> Unit) {
+fun NetworkOutageScreen(
+    message: String? = null,
+    onTryAgain: () -> Unit,
+) {
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.Center,
@@ -37,7 +38,7 @@ fun NetworkOutageScreen(onTryAgain: () -> Unit) {
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            "Please check your connection and try again",
+            text = message ?: "Please check your connection and try again",
             style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Normal, lineHeight = 24.sp)
         )
         Spacer(modifier = Modifier.height(20.dp))

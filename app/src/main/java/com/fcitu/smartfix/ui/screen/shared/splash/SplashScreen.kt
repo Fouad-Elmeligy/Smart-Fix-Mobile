@@ -12,8 +12,6 @@ import com.fcitu.smartfix.ui.screen.shared.component.NetworkOutageScreen
 import com.fcitu.smartfix.ui.utils.EffectHandler
 import org.koin.androidx.compose.koinViewModel
 
-// Entry point: wires the ViewModel effects to the navigation callbacks that
-// the NavGraph provides (Splash is removed from the back stack there).
 @Composable
 fun SplashScreen(
     onNavigateToLogin: () -> Unit,
@@ -40,7 +38,10 @@ private fun SplashContent(
     listener: SplashInteractionListener,
 ) {
     if (state.showConnectionError) {
-        NetworkOutageScreen(onTryAgain = { listener.onTryAgainClicked() })
+        NetworkOutageScreen(
+            message = state.errorMessage,
+            onTryAgain = { listener.onTryAgainClicked() }
+        )
     } else {
         Box(
             modifier = Modifier.fillMaxSize(),

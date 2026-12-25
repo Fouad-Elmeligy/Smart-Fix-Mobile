@@ -1,7 +1,7 @@
 [versions]
 # ── Core ──────────────────────────────────────────────
 agp = "8.10.1"
-kotlin = "2.1.0"
+kotlin = "2.1.20"
 coreKtx = "1.17.0"
 kotlinxCoroutinesPlayServices = "1.11.0"
 lifecycle = "2.10.0"
@@ -14,7 +14,7 @@ playServicesLocation = "21.3.0"
 playServicesAuth = "21.3.0"
 # ── Room ───────────────────────────────────────────
 room = "2.6.1"
-ksp = "2.0.21-1.0.28"
+ksp = "2.1.20-1.0.32"
 # ── Compose ───────────────────────────────────────────
 composeBom = "2025.05.00"
 composeNavigation = "2.9.8"
@@ -56,10 +56,10 @@ room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 # ── Firebase ───────────────────────────────────────────
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
-firebase-firestore = { group = "com.google.firebase", name = "firebase-firestore" }   # no -ktx suffix
-firebase-auth = { group = "com.google.firebase", name = "firebase-auth" }           # no -ktx suffix
-firebase-realtime-database = { group = "com.google.firebase", name = "firebase-database" } # for real-time tracking
-firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }     # for FCM notifications
+firebase-firestore = { group = "com.google.firebase", name = "firebase-firestore" }
+firebase-auth = { group = "com.google.firebase", name = "firebase-auth" }
+firebase-realtime-database = { group = "com.google.firebase", name = "firebase-database" }
+firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
 firebase-appcheck    = { group = "com.google.firebase", name = "firebase-appcheck-playintegrity" }
 firebase-config = { group = "com.google.firebase", name = "firebase-config" }
 play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "playServicesLocation" }
