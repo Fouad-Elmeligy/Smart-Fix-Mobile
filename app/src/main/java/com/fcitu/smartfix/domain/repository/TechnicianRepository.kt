@@ -6,18 +6,25 @@ import com.fcitu.smartfix.domain.model.ServiceCategory
 import kotlinx.coroutines.flow.Flow
 
 interface TechnicianRepository {
-    suspend fun getAvailableTechnicians(
-        location: Address.Location,
-        serviceCategory: ServiceCategory
-    ): List<Technician>
-    suspend fun toggleAvailability(
-        isAvailable: Boolean,
-    ): Boolean
-
     suspend fun getMyProfile(): Technician
-    suspend fun getTechnicianDetails(technicianId: String): Technician
+    suspend fun getById(id: String): Technician?
+    fun observeById(id: String): Flow<Technician?>
+    fun observeByCategory(category: ServiceCategory): Flow<List<Technician>>
+    fun observeAvailableByCategory(category: ServiceCategory): Flow<List<Technician>>
+    suspend fun search(category: ServiceCategory?, minRating: Float?, limit: Int, startAfterId: String?): List<Technician>
+    suspend fun update(updates: Map<String, Any>)
+    suspend fun updateAvailability(isAvailable: Boolean)
+    suspend fun updateLocation(lat: Double, lng: Double)
+    suspend fun updateAvatar(localPath: String?)
+    suspend fun updateFcmToken(token: String?)
+    /// claude
 
-    suspend fun updateAvailabilityStatus(isAvailable: Boolean)
 
-    fun observeAvailability(): Flow<Boolean>
+
+
+
+
+
+
+
 }

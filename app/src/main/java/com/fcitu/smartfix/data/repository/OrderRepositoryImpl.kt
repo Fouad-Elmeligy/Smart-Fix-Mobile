@@ -1,182 +1,62 @@
 package com.fcitu.smartfix.data.repository
 
-import com.fcitu.smartfix.data.remote.mapper.toDomain
-import com.fcitu.smartfix.data.remote.service.BookingApiService
-import com.fcitu.smartfix.data.remote.util.safeApiCall
-import com.fcitu.smartfix.domain.entity.Address
+import com.fcitu.smartfix.data.remote.firebase.dto.OrderDto
+import com.fcitu.smartfix.data.remote.mapper.toDto
+import com.fcitu.smartfix.data.remote.mapper.toEntity
 import com.fcitu.smartfix.domain.entity.Order
 import com.fcitu.smartfix.domain.model.OrderStatus
 import com.fcitu.smartfix.domain.model.ServiceCategory
 import com.fcitu.smartfix.domain.repository.OrderRepository
-import kotlinx.coroutines.delay
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.toObject
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
-import kotlinx.datetime.LocalDateTime
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.tasks.await
 
 class OrderRepositoryImpl(
-    private val bookingApiService: BookingApiService,
+    private val auth: FirebaseAuth,
+    private val db: FirebaseFirestore,
 ) : OrderRepository {
+    private val ordersCollection get() = db.collection("orders")
 
-    override suspend fun getCustomerOrders(): List<Order> = coroutineScope {
-
-        val statuses =
-            listOf("accepted", "started", "pending", "completed", "cancelled", "rejected")
-
-        val deferredOrders = statuses.map { status ->
-            async { getOrdersByStatus(status) }
-        }
-
-        deferredOrders.awaitAll().flatten()
+    override suspend fun getCustomerOrders(): List<Order> {
+        TODO()
     }
 
     override suspend fun getOrdersByStatus(status: String): List<Order> {
-        return safeApiCall {
-            bookingApiService.getBookingByStatus(status).data.map { it.toDomain() }
-        }
+        TODO("Not yet implemented")
     }
 
     override suspend fun getActivePendingOrder(): Order? {
-        return safeApiCall {
-            bookingApiService.getActiveOrders().data?.toDomain()
-        }
+        TODO("Not yet implemented")
     }
-
 
     override suspend fun getTechnicianOrders(): List<Order> {
         TODO("Not yet implemented")
     }
 
     override suspend fun getOrderDetails(orderId: String): Order {
-        return safeApiCall {
-            val response = bookingApiService.getBookingById(orderId)
-            if (response.success && response.data != null) {
-                response.data.toDomain()
-            } else {
-                throw Exception(response.message ?: "Order not found or data is null")
-            }
-        }
-    }
-
-    @OptIn(ExperimentalUuidApi::class)
-    override fun observeAvailableOrders(): Flow<Order> = flow {
-        repeat(3) {
-            delay(5_000)
-            emit(
-                Order(
-                    id = Uuid.random().toString(),
-                    customer = Order.UserInfo(
-                        id = Uuid.random().toString(),
-                        name = "Fouad"
-                    ),
-                    technician = Order.UserInfo(
-                        id = Uuid.random().toString(),
-                        name = "Ahmed Mohamed"
-                    ),
-                    details = Order.OrderDetails(
-                        serviceCategory = ServiceCategory.ELECTRICITY,
-                        title = "change lamb",
-                        description = "the lamb is brokenjhgjgjgjgjgjgjgjgjgjgjgjjgjgjgjhjgjgjgjgjgjgjgjgjgjgjgjgjgjgjgjgjjhgjgjhggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
-                        problemPhotoUrls = listOf(
-                            "https://cdn.stocksnap.io/img-thumbs/960w/sand-dunes_Q8FBYHQ2ER.jpg",
-                            "https://cdn.stocksnap.io/img-thumbs/960w/sand-dunes_Q8FBYHQ2ER.jpg",
-                            "https://cdn.stocksnap.io/img-thumbs/960w/sand-dunes_Q8FBYHQ2ER.jpg",
-                        ),
-                        address = Address(
-                            id = Uuid.random().toString(),
-                            fullAddress = "Tanta, Egypt",
-                            location = null,
-                            floor = "2",
-                            apartmentNo = "3"
-                        ),
-                        additionalNotes = "Please be careful when changing the lamb, it's a bit tricky to access it."
-                    ),
-                    repairPhotos = Order.RepairPhotos(
-                        beforeRepairUrls = listOf(
-                            "https://cdn.stocksnap.io/img-thumbs/960w/sand-dunes_Q8FBYHQ2ER.jpg",
-                            "https://cdn.stocksnap.io/img-thumbs/960w/sand-dunes_Q8FBYHQ2ER.jpg",
-                        ),
-                        afterRepairUrls = listOf(
-                            "https://cdn.stocksnap.io/img-thumbs/960w/sand-dunes_Q8FBYHQ2ER.jpg",
-                            "https://cdn.stocksnap.io/img-thumbs/960w/sand-dunes_Q8FBYHQ2ER.jpg",
-                        )
-                    ),
-                    status = OrderStatus.COMPLETED,
-                    timeline = Order.OrderTimeline(
-                        createdAt = LocalDateTime(2024, 1, 15, 10, 30),
-                        acceptedAt = LocalDateTime(2024, 1, 15, 11, 0),
-                        onWayAt = LocalDateTime(2024, 1, 15, 11, 30),
-                        arrivedAt = LocalDateTime(2024, 1, 15, 12, 0),
-                        startedAt = LocalDateTime(2024, 1, 15, 12, 30),
-                        completedAt = LocalDateTime(2024, 1, 15, 12, 30),
-                    )
-                )
-            )
-        }
-    }
-
-    @OptIn(ExperimentalUuidApi::class)
-    override suspend fun getTechnicianActiveOrder(): Order? {
-        return Order(
-            id = "",
-            customer = Order.UserInfo(
-                id = Uuid.random().toString(),
-                name = "Fouad"
-            ),
-            technician = Order.UserInfo(
-                id = Uuid.random().toString(),
-                name = "Ahmed Mohamed"
-            ),
-            details = Order.OrderDetails(
-                serviceCategory = ServiceCategory.ELECTRICITY,
-                title = "change lamb",
-                description = "the lamb is broken",
-                problemPhotoUrls = listOf(
-                    "https://cdn.stocksnap.io/img-thumbs/960w/sand-dunes_Q8FBYHQ2ER.jpg",
-                    "https://cdn.stocksnap.io/img-thumbs/960w/sand-dunes_Q8FBYHQ2ER.jpg",
-                    "https://cdn.stocksnap.io/img-thumbs/960w/sand-dunes_Q8FBYHQ2ER.jpg",
-                ),
-                address = Address(
-                    id = Uuid.random().toString(),
-                    fullAddress = "Tanta, Egypt",
-                    location = null,
-                    floor = "2",
-                    apartmentNo = "3"
-                ),
-                additionalNotes = "Please be careful when changing the lamb, it's a bit tricky to access it."
-            ),
-            repairPhotos = Order.RepairPhotos(
-                beforeRepairUrls = listOf(
-                    "https://cdn.stocksnap.io/img-thumbs/960w/sand-dunes_Q8FBYHQ2ER.jpg",
-                    "https://cdn.stocksnap.io/img-thumbs/960w/sand-dunes_Q8FBYHQ2ER.jpg",
-                ),
-                afterRepairUrls = listOf(
-                    "https://cdn.stocksnap.io/img-thumbs/960w/sand-dunes_Q8FBYHQ2ER.jpg",
-                    "https://cdn.stocksnap.io/img-thumbs/960w/sand-dunes_Q8FBYHQ2ER.jpg",
-                )
-            ),
-            status = OrderStatus.COMPLETED,
-            timeline = Order.OrderTimeline(
-                createdAt = LocalDateTime(2024, 1, 15, 10, 30),
-                acceptedAt = LocalDateTime(2024, 1, 15, 11, 0),
-                onWayAt = LocalDateTime(2024, 1, 15, 11, 30),
-                arrivedAt = LocalDateTime(2024, 1, 15, 12, 0),
-                startedAt = LocalDateTime(2024, 1, 15, 12, 30),
-                completedAt = LocalDateTime(2024, 1, 15, 12, 30),
-            )
-        )
+        TODO("Not yet implemented")
     }
 
     override suspend fun acceptOrder(orderId: String) {
-        //  empty
+        TODO("Not yet implemented")
     }
 
     override suspend fun declineOrder(orderId: String) {
-        //  empty
+        TODO("Not yet implemented")
+    }
+
+    override fun observeAvailableOrders(): Flow<Order> {
+        TODO("Not yet implemented")
+    }
+
+    override suspend fun getTechnicianActiveOrder(): Order? {
+        TODO("Not yet implemented")
     }
 
     override suspend fun updateOrderStatus(
@@ -199,4 +79,178 @@ class OrderRepositoryImpl(
     ) {
         TODO("Not yet implemented")
     }
+
+    override suspend fun create(order: Order): String {
+        val dto = order.toDto()
+        val ref = ordersCollection.document()  // auto ID
+        val dtoWithId = dto.copy(id = ref.id)
+        ref.set(dtoWithId).await()
+        return ref.id
+    }
+
+    override suspend fun getById(id: String): Order? {
+        val snap = ordersCollection.document(id).get().await()
+        if (!snap.exists()) return null
+        val dto = snap.toObject<OrderDto>() ?: return null
+        return dto.toEntity()
+    }
+
+    override fun observeById(id: String): Flow<Order?> = callbackFlow {
+        val reg = ordersCollection.document(id).addSnapshotListener { snap, error ->
+            if (error != null) {
+                close(error); return@addSnapshotListener
+            }
+            if (snap == null || !snap.exists()) {
+                trySend(null)
+                return@addSnapshotListener
+            }
+            val dto = snap.toObject<OrderDto>()
+            trySend(dto?.toEntity())
+        }
+        awaitClose { reg.remove() }
+    }
+
+    override fun observeByCustomer(
+        customerId: String,
+        status: OrderStatus?
+    ): Flow<List<Order>> = callbackFlow {
+        var query = ordersCollection.whereEqualTo("customer.id", customerId)
+        if (status != null) query = query.whereEqualTo("status", status.name)
+        query = query.orderBy("timeline.created_at", Query.Direction.DESCENDING)
+        val reg = query.addSnapshotListener { snap, error ->
+            if (error != null) {
+                close(error); return@addSnapshotListener
+            }
+            val list = snap?.documents?.mapNotNull { doc ->
+                doc.toObject<OrderDto>()?.toEntity()
+            } ?: emptyList()
+            trySend(list)
+        }
+        awaitClose { reg.remove() }
+    }
+
+    override fun observeByTechnician(
+        technicianId: String,
+        status: OrderStatus?
+    ): Flow<List<Order>> = callbackFlow {
+        var query = ordersCollection.whereEqualTo("technician.id", technicianId)
+        if (status != null) query = query.whereEqualTo("status", status.name)
+        query = query.orderBy("timeline.created_at", Query.Direction.DESCENDING)
+        val reg = query.addSnapshotListener { snap, error ->
+            if (error != null) {
+                close(error); return@addSnapshotListener
+            }
+            val list = snap?.documents?.mapNotNull { doc ->
+                doc.toObject<OrderDto>()?.toEntity()
+            } ?: emptyList()
+            trySend(list)
+        }
+        awaitClose { reg.remove() }
+    }
+
+    override fun observePendingByCategory(category: ServiceCategory): Flow<List<Order>> =
+        callbackFlow {
+            val reg = ordersCollection
+                .whereEqualTo("details.service_category", category.name)
+                .whereIn(
+                    "status",
+                    listOf(
+                        OrderStatus.PENDING_ASSIGNMENT.name,
+                        OrderStatus.PENDING_CONFIRMATION.name
+                    )
+                )
+                .orderBy("timeline.created_at", Query.Direction.DESCENDING)
+                .limit(50)
+                .addSnapshotListener { snap, error ->
+                    if (error != null) {
+                        close(error)
+                        return@addSnapshotListener
+                    }
+                    val list = snap?.documents?.mapNotNull { doc ->
+                        doc.toObject<OrderDto>()?.toEntity()
+                    } ?: emptyList()
+                    trySend(list)
+                }
+            awaitClose { reg.remove() }
+        }
+
+    override suspend fun updateStatus(
+        orderId: String,
+        status: OrderStatus,
+        cancelReason: String?
+    ) {
+        val now = System.currentTimeMillis()
+        val updates = mutableMapOf<String, Any>(
+            "status" to status.name,
+            "updated_at" to now
+        )
+// State machine: each status updates its own timeline field
+        when (status) {
+            OrderStatus.ASSIGNED -> updates["timeline.accepted_at"] = now
+            OrderStatus.ON_WAY -> updates["timeline.on_way_at"] = now
+            OrderStatus.ARRIVED -> updates["timeline.arrived_at"] = now
+            OrderStatus.IN_PROGRESS -> updates["timeline.started_at"] = now
+            OrderStatus.COMPLETED -> updates["timeline.completed_at"] = now
+            OrderStatus.CANCELLED -> {
+                if (cancelReason != null) updates["cancel_reason"] = cancelReason
+            }
+
+            else -> {}
+        }
+        ordersCollection.document(orderId).update(updates).await()
+    }
+
+    override suspend fun assignTechnician(
+        orderId: String,
+        technicianId: String,
+        technicianName: String
+    ) {
+        val now = System.currentTimeMillis()
+        ordersCollection.document(orderId).update(
+            mapOf(
+                "technician" to mapOf("id" to technicianId, "name" to technicianName),
+                "status" to OrderStatus.ASSIGNED.name,
+                "timeline.accepted_at" to now,
+                "updated_at" to now
+            )
+        ).await()
+    }
+
+    override suspend fun appendBeforeRepairPhoto(
+        orderId: String,
+        imageLocalId: String
+    ) {
+        ordersCollection.document(orderId)
+            .update("repair_photos.before_repair_local_paths", FieldValue.arrayUnion(imageLocalId))
+            .await()
+    }
+
+    override suspend fun appendAfterRepairPhoto(
+        orderId: String,
+        imageLocalId: String
+    ) {
+        ordersCollection.document(orderId)
+            .update("repair_photos.after_repair_local_paths", FieldValue.arrayUnion(imageLocalId))
+            .await()
+    }
+
+    override suspend fun appendProblemPhoto(orderId: String, imageLocalId: String) {
+        ordersCollection.document(orderId)
+            .update("details.problem_photo_local_paths", FieldValue.arrayUnion(imageLocalId))
+            .await()
+    }
+
+    override suspend fun removePhoto(
+        orderId: String,
+        imageLocalId: String,
+        isBefore: Boolean
+    ) {
+        val field = if (isBefore) "repair_photos.before_repair_local_paths"
+        else "repair_photos.after_repair_local_paths"
+        ordersCollection.document(orderId)
+            .update(field, FieldValue.arrayRemove(imageLocalId))
+            .await()
+    }
+
+
 }

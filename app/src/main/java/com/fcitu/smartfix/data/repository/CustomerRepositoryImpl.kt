@@ -1,34 +1,82 @@
 package com.fcitu.smartfix.data.repository
 
-import android.util.Log
+import com.fcitu.smartfix.data.remote.firebase.dto.UserDto
+import com.fcitu.smartfix.data.remote.mapper.toDto
+import com.fcitu.smartfix.data.remote.mapper.toEntity
 import com.fcitu.smartfix.domain.entity.Address
 import com.fcitu.smartfix.domain.entity.User
-import com.fcitu.smartfix.domain.model.UserRole
 import com.fcitu.smartfix.domain.repository.CustomerRepository
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.toObject
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.tasks.await
 
-class CustomerRepositoryImpl: CustomerRepository {
-    override suspend fun getMyProfile(): User {
-        //TODO change Fake Data When use API
-        ///Fake Data
-        Log.e("Customer Face Data","Fake data")
+class CustomerRepositoryImpl(
+    private val auth: FirebaseAuth,
+    private val db: FirebaseFirestore
+) : CustomerRepository {
+    private val collection get() = db.collection("users")
+    override suspend fun getProfile(): User {
+        val uid = auth.currentUser?.uid ?: throw Exception("Not Signed In")
+        val snap = collection.document(uid).get().await()
+        val dto = snap.toObject<UserDto>()
+        return dto?.toEntity() ?: throw Exception("User Not Found")
+    }
 
-        return User(
-            id = "5425425",
-            phoneNumber = "563767567262",
-            firstName = "Fouad",
-            lastName = "Elmeligy",
-            username = "Fouad Elmeligy",
-            birthOfDate = "2/2/2002",
-            nationalId = "25362627246",
-            email = "fouad@gmail.com",
-            role = UserRole.CUSTOMER,
-            profilePhotoUrl = "",
-            address = Address(
-                id = "523455",
-                fullAddress = "Tanta",
-                location = Address.Location(30.0, 31.0),
-                floor = "1",
-                apartmentNo = "2"
-            ))
+    override fun observeProfile(): Flow<User?> = callbackFlow {
+        val uid = auth.currentUser?.uid
+        if (uid == null) {
+            trySend(null)
+            awaitClose { }
+            return@callbackFlow
+        }
+        val reg = collection.document(uid).addSnapshotListener { snap, error ->
+            if (error == null) {
+                close(error); return@addSnapshotListener
+            }
+            if (snap == null || !snap.exists()) {
+                trySend(null); return@addSnapshotListener
+            }
+            val dto = snap.toObject(UserDto::class.java)
+            trySend(dto?.toEntity())
+        }
+        awaitClose { reg.remove() }
+    }
+
+    override suspend fun updateProfile(updates: Map<String, Any>) {
+        val uid = auth.currentUser?.uid ?: throw Exception("Not signed in")
+        val payload = updates.toMutableMap()
+        payload["updated_at"] = System.currentTimeMillis()
+        collection.document(uid).update(payload).await()
+    }
+
+    override suspend fun updateAvatar(localPath: String?) {
+        val uid = auth.currentUser?.uid ?: throw Exception("Not signed in")
+        collection.document(uid)
+            .update(
+                "profile_photo_local_path", localPath,
+                "updated_at", System.currentTimeMillis()
+            ).await()
+    }
+
+    override suspend fun updateAddress(address: Address) {
+        val uid = auth.currentUser?.uid ?: throw Exception("Not signed in")
+        collection.document(uid)
+            .update(
+                "address", address.toDto(),
+                "updated_at", System.currentTimeMillis()
+            ).await()
+    }
+
+    override suspend fun updateFcmToken(token: String?) {
+        val uid = auth.currentUser?.uid ?: throw Exception("Not signed in")
+        collection.document(uid)
+            .update(
+                "fcm_token", token,
+                "updated_at", System.currentTimeMillis()
+            ).await()
     }
 }

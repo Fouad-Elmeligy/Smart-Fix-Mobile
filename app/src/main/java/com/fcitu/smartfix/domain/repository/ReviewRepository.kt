@@ -1,15 +1,17 @@
 package com.fcitu.smartfix.domain.repository
 
 import com.fcitu.smartfix.domain.entity.Review
+import kotlinx.coroutines.flow.Flow
 
 interface ReviewRepository {
     suspend fun submitReview(
         orderId: String,
+        technicianId: String,
         rating: Int,
-        comment: String
+        comment: String,
+        imagesLocalPaths: List<String>
     )
-
-    suspend fun getReviewByBookingId(bookingId: String): Review?
-
-    suspend fun getReviewsForTechnician(technicianId: String): List<Review>
+    fun observeByTechnician(technicianId: String): Flow<List<Review>>
+    fun observeByOrder(orderId: String): Flow<List<Review>>
+    suspend fun updateReviewSnapshots(customerId: String, newName: String, newPhone: String?, newAvatarPath: String?)
 }
