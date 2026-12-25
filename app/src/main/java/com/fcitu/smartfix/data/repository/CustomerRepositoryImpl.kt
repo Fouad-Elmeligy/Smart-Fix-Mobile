@@ -34,7 +34,7 @@ class CustomerRepositoryImpl(
             return@callbackFlow
         }
         val reg = collection.document(uid).addSnapshotListener { snap, error ->
-            if (error == null) {
+            if (error != null) {
                 close(error); return@addSnapshotListener
             }
             if (snap == null || !snap.exists()) {

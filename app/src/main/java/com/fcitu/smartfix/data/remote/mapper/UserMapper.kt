@@ -5,7 +5,7 @@ package com.fcitu.smartfix.data.remote.mapper
 import com.fcitu.smartfix.data.remote.firebase.dto.UserDto
 import com.fcitu.smartfix.domain.entity.User
 import com.fcitu.smartfix.domain.model.UserRole
-import com.google.firebase.database.PropertyName
+import com.google.firebase.firestore.PropertyName
 
 
 fun UserDto.toEntity(): User {

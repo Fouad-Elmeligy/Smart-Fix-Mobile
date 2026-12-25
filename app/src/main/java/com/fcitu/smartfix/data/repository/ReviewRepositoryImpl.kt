@@ -62,7 +62,7 @@ class ReviewRepositoryImpl(
 
     override fun observeByTechnician(technicianId: String): Flow<List<Review>> = callbackFlow {
         val reg = reviewsCollection.whereEqualTo("technician_id", technicianId)
-            .orderBy("created_t", Query.Direction.DESCENDING).limit(100)
+            .orderBy("created_at", Query.Direction.DESCENDING).limit(100)
             .addSnapshotListener { snapshots, exception ->
                 if (exception != null) {
                     close(exception)

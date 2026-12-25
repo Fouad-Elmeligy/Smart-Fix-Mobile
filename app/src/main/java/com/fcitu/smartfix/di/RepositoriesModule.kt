@@ -24,5 +24,4 @@ val repositoriesModule = module {
     singleOf(::CustomerRepositoryImpl) bind CustomerRepository::class
     singleOf(::TechnicianRepositoryImpl) bind TechnicianRepository::class
     singleOf(::ReviewRepositoryImpl) bind ReviewRepository::class
-    singleOf(::OrderRepositoryImpl) bind OrderRepository::class
 }
