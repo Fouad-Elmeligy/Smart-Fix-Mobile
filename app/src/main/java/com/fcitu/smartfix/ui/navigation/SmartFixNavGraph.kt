@@ -179,7 +179,7 @@ fun SmartFixNavGraph() {
                     composable<Route.Booking> { backStackEntry ->
                         val route = backStackEntry.toRoute<Route.Booking>()
 
-                        // استلام البيانات من الخريطة
+                        // Receive the data passed from the map screen
                         val address = backStackEntry.savedStateHandle.get<String>("selected_location")
                         val lat = backStackEntry.savedStateHandle.get<Double>("selected_lat")
                         val lng = backStackEntry.savedStateHandle.get<Double>("selected_lng")

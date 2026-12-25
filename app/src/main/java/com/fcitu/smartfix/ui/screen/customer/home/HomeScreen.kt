@@ -19,11 +19,11 @@ import androidx.navigation.NavController
 import com.fcitu.smartfix.R
 import com.fcitu.smartfix.ui.designSystem.components.scaffold.Scaffold
 import com.fcitu.smartfix.ui.screen.customer.home.component.HomeAppBar
-import com.fcitu.smartfix.ui.screen.customer.home.component.NetworkOutageScreen
 import com.fcitu.smartfix.ui.screen.customer.home.component.OrderSection
 import com.fcitu.smartfix.ui.screen.customer.home.component.PendingOrderSection
 import com.fcitu.smartfix.ui.screen.customer.home.component.ServicesSection
 import com.fcitu.smartfix.ui.screen.customer.home.component.UserProfileHeader
+import com.fcitu.smartfix.ui.screen.shared.component.NetworkOutageScreen
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -78,7 +78,7 @@ private fun HomeContent(
                 if (state.hasPendingOrder) {
                     PendingOrderSection(
                         modifier = Modifier.padding(horizontal = 16.dp),
-                        orderId = state.pendingOrderId!! // هنا الـ !! آمنة عشان الشرط اللي فوق بيمنع إنها تكون null
+                        orderId = state.pendingOrderId!! // Safe !!: the condition above guarantees it is not null
                     ) {
                         listener.onNavigateToAvailableTechnicianList(state.pendingOrderId)
                     }

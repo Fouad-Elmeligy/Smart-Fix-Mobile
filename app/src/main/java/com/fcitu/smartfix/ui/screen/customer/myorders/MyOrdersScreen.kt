@@ -10,10 +10,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.fcitu.smartfix.ui.designSystem.components.appBar.AppBar
 import com.fcitu.smartfix.ui.designSystem.components.scaffold.Scaffold
-import com.fcitu.smartfix.ui.screen.customer.home.component.NetworkOutageScreen
 import com.fcitu.smartfix.ui.screen.customer.myorders.component.ActiveOrdersTab
 import com.fcitu.smartfix.ui.screen.customer.myorders.component.HistoryOrdersTab
 import com.fcitu.smartfix.ui.screen.customer.myorders.component.OrdersTabRow
+import com.fcitu.smartfix.ui.screen.shared.component.NetworkOutageScreen
 import org.koin.androidx.compose.koinViewModel
 
 @Composable

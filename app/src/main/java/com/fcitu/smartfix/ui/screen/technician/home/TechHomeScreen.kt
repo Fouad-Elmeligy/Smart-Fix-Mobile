@@ -23,12 +23,12 @@ import androidx.navigation.NavController
 import com.fcitu.smartfix.R
 import com.fcitu.smartfix.ui.designSystem.components.scaffold.Scaffold
 import com.fcitu.smartfix.ui.screen.customer.home.component.HomeAppBar
-import com.fcitu.smartfix.ui.screen.customer.home.component.NetworkOutageScreen
 import com.fcitu.smartfix.ui.screen.technician.home.component.ActiveJobSection
 import com.fcitu.smartfix.ui.screen.technician.home.component.AvailabilityToggleCard
 import com.fcitu.smartfix.ui.screen.technician.home.component.NewOrdersSection
 import com.fcitu.smartfix.ui.screen.technician.home.component.TechnicianHeader
 import com.fcitu.smartfix.ui.screen.technician.home.component.orderDetailsSheet
+import com.fcitu.smartfix.ui.screen.shared.component.NetworkOutageScreen
 import com.fcitu.smartfix.ui.utils.EffectHandler
 import org.koin.androidx.compose.koinViewModel
 

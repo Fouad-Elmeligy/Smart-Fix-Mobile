@@ -26,6 +26,7 @@ import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.toObject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -188,7 +189,15 @@ class AuthRepositoryImpl(
         val uid = auth.currentUser?.uid ?: return null
         return try {
             fetchUserFromFirestore(uid)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: NoNetworkException) {
+            // Network failure is retryable: the profile may still exist, so the
+            // caller must retry instead of treating this as "no user" and
+            // logging the user out of a perfectly valid session.
+            throw e
         } catch (e: Exception) {
+            // Profile genuinely missing or unreadable -> no profile.
             null
         }
     }
