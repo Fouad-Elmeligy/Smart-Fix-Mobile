@@ -5,4 +5,5 @@ interface LoginScreenInteractionListener {
     fun onPasswordChanged(password: String)
     fun onPasswordVisibilityToggled()
     fun onLoginClicked()
+    fun onForgotPasswordClicked()
 }

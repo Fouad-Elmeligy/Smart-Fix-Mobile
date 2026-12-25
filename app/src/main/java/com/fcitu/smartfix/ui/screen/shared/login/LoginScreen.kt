@@ -76,7 +76,7 @@ private fun LoginScreenContent(
             label = "Password",
             onTogglePasswordVisibility = { interactionListener.onPasswordVisibilityToggled() },
             isPasswordVisible = uiState.isPasswordVisible,
-            onClickForgetPassword = { /* TODO : Not implemented yet */ },
+            onClickForgetPassword = interactionListener::onForgotPasswordClicked,
             modifier = Modifier.padding(top = 16.dp)
         )
 
