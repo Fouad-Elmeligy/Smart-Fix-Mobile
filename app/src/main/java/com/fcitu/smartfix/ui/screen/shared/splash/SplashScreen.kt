@@ -2,70 +2,51 @@ package com.fcitu.smartfix.ui.screen.shared.splash
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import com.fcitu.smartfix.domain.model.UserRole
-import com.fcitu.smartfix.ui.designSystem.components.text.Text
-import com.fcitu.smartfix.ui.designSystem.theme.Cairo
-import com.fcitu.smartfix.ui.utils.EffectHandler
-import kotlinx.coroutines.flow.SharedFlow
-import org.koin.compose.viewmodel.koinViewModel
+import com.fcitu.smartfix.domain.repository.AuthRepository
+import com.fcitu.smartfix.domain.repository.AuthState
+import com.fcitu.smartfix.domain.repository.IdentityRepository
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import org.koin.compose.koinInject
 
+// Checks if the user is logged in (Firebase Auth is the source of truth) and
+// navigates to the appropriate screen.
+// The role comes from the cached session written at login; Firestore is only
+// touched once if the cache is empty.
 @Composable
 fun SplashScreen(
     onNavigateToLogin: () -> Unit,
     onNavigateToCustomerHome: () -> Unit,
     onNavigateToTechnicianHome: () -> Unit,
-    viewModel: SplashScreenViewModel = koinViewModel<SplashScreenViewModel>()
+    authRepository: AuthRepository = koinInject(),
+    identityRepository: IdentityRepository = koinInject()
 ) {
-    EffectsHandler(
-        effects = viewModel.effect,
-        onNavigateToLogin = onNavigateToLogin,
-        onNavigateToCustomerHome = onNavigateToCustomerHome,
-        onNavigateToTechnicianHome = onNavigateToTechnicianHome
-    )
+    LaunchedEffect(Unit) {
+        delay(1500)
+        val authState = authRepository.observeAuthState().first { it !is AuthState.Loading }
+        if (authState is AuthState.Authenticated) {
+            val role = identityRepository.getUserRole().first()
+                ?: authRepository.getCurrentUser()?.role
+            when (role) {
+                UserRole.CUSTOMER -> onNavigateToCustomerHome()
+                UserRole.TECHNICIAN -> onNavigateToTechnicianHome()
+                else -> onNavigateToLogin()
+            }
+        } else {
+            onNavigateToLogin()
+        }
+    }
 
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = "SmartFix",
-            style = TextStyle(
-                fontFamily = Cairo,
-                fontWeight = FontWeight.Bold,
-                fontSize = 32.sp,
-                color = Color(0xFFFF4400)
-            )
-        )
-    }
-}
-
-@Composable
-private fun EffectsHandler(
-    effects: SharedFlow<SplashScreenUiEffect>,
-    onNavigateToLogin: () -> Unit,
-    onNavigateToCustomerHome: () -> Unit,
-    onNavigateToTechnicianHome: () -> Unit
-) {
-    EffectHandler(effects = effects) { effect ->
-        when (effect) {
-            is SplashScreenUiEffect.NavigateToHome -> {
-                if (effect.role == UserRole.CUSTOMER) {
-                    onNavigateToCustomerHome()
-                } else {
-                    onNavigateToTechnicianHome()
-                }
-            }
-
-            is SplashScreenUiEffect.NavigateToLogin -> {
-                onNavigateToLogin()
-            }
-        }
+        Text("SmartFix")
     }
 }
