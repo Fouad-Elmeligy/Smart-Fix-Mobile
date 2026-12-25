@@ -5,15 +5,10 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
-}
+    alias(libs.plugins.google.services)
+    alias(libs.plugins.ksp)
 
-val localProperties = Properties()
-val localPropertiesFile = rootProject.file("local.properties")
-if (localPropertiesFile.exists()) {
-    localPropertiesFile.inputStream().use { localProperties.load(it) }
 }
-val baseUrl = localProperties.getProperty("BASE_URL")
-    ?: throw GradleException("BASE_URL is missing in local.properties")
 
 android {
     namespace = "com.fcitu.smartfix"
@@ -27,7 +22,6 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "BASE_URL", "\"$baseUrl\"")
     }
 
     buildTypes {
@@ -56,6 +50,22 @@ android {
 }
 
 dependencies {
+    // -- Room (local image storage metadata) --
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
+    // ── Firebase ────────────────────────────────────
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.firestore)             // Firestore (no -ktx)
+    implementation(libs.firebase.auth)                  // Auth (no -ktx)
+    implementation(libs.firebase.realtime.database)     // Realtime DB for tracking
+    implementation(libs.firebase.messaging)
+    implementation(libs.firebase.appcheck)
+    implementation(libs.firebase.functions)
+
+// ── Google Play Services Location ──────────────
+    implementation(libs.play.services.location)
+    implementation(libs.play.services.auth)
     // ── Core ──────────────────────────────────────────
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -94,6 +104,7 @@ dependencies {
     // ── Coroutines ────────────────────────────────────
     implementation(libs.coroutines.core)
     implementation(libs.coroutines.android)
+    implementation(libs.kotlinx.coroutines.play.services)
 
     // ── Image Loading ─────────────────────────────────
     implementation(libs.coil.compose)

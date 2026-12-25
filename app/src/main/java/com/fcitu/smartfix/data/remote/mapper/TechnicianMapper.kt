@@ -1,66 +1,104 @@
 package com.fcitu.smartfix.data.remote.mapper
 
-
-import com.fcitu.smartfix.data.remote.dto.technician.Location
-import com.fcitu.smartfix.data.remote.dto.technician.TechnicianDto
-import com.fcitu.smartfix.domain.entity.Address
+import com.fcitu.smartfix.data.remote.firebase.dto.TechnicianDto
 import com.fcitu.smartfix.domain.entity.Technician
 import com.fcitu.smartfix.domain.entity.User
 import com.fcitu.smartfix.domain.model.ServiceCategory
 import com.fcitu.smartfix.domain.model.UserRole
+import com.google.firebase.firestore.PropertyName
 
-fun TechnicianDto.toDomain(): Technician {
+fun TechnicianDto.toEntity(): Technician {
     return Technician(
-        user = this.toUser(),
-        serviceCategory = mapSpecialtyToCategory(this.specialties?.firstOrNull()),
-        isAvailable = this.availability ?: false,
-        isOnJob = false,
-        yearsOfExperience = 0,
-        bio = this.bio ?: "",
-        averageRating = this.rating?.toFloat() ?: 0f,
-     // TODO: Remove this mapping once the Entity is updated or API provides reviewCount
-        reviewCount = this.completedJobs ?: 0,
-        reviews = emptyList()
+        user = User(
+            id = id,
+            phoneNumber = phoneNumber,
+            firstName = firstName,
+            lastName = lastName,
+            birthOfDate = birthOfDate,
+            nationalId = nationalId,
+            email = email,
+            role = UserRole.TECHNICIAN,  // always TECHNICIAN for this collection
+            profilePhotoLocalPath = profilePhotoLocalPath,
+            address = address.toEntity(),
+            phoneVerified = phoneVerified,
+            fcmToken = fcmToken,
+            createdAt = createdAt,
+            updatedAt = updatedAt
+        ),
+        serviceCategory = serviceCategory.let { ServiceCategory.valueOf(it) },
+        isAvailable = isAvailable,
+        isOnJob = isOnJob,
+        yearsOfExperience = yearsOfExperience,
+        bio = bio,
+        averageRating = averageRating,
+        reviewCount = reviewCount,
+        isOnline = isOnline,
+        lastSeen = lastSeen,
+        currentLatitude = currentLatitude,
+        currentLongitude = currentLongitude,
+        workRadiusKm = workRadiusKm,
+        totalJobs = totalJobs,
+        completedJobs = completedJobs,
+        cancelledJobs = cancelledJobs,
+        createdAt = createdAt,
+        updatedAt = updatedAt
     )
 }
 
-private fun TechnicianDto.toUser(): User {
-    return User(
-        id = this.id ?: "",
-        phoneNumber = "",
-        firstName = this.firstName ?: "",
-        lastName = this.lastName ?: "",
-        username = "${this.firstName ?: ""} ${this.lastName ?: ""}".trim(),
-        birthOfDate = "",
-        nationalId = "",
-        email = "",
-        role = UserRole.TECHNICIAN,
-        profilePhotoUrl = this.profilePictureUrl ?: "",
-        address = this.location?.toDomain() ?: Address("", "", Address.Location(0.0, 0.0), "", "")
+fun Technician.toDto(entity: Technician): TechnicianDto {
+    val user = entity.user
+    return TechnicianDto(
+        id = user.id,
+        phoneNumber = user.phoneNumber,
+        firstName = user.firstName,
+        lastName = user.lastName,
+        username = user.username,
+        birthOfDate = user.birthOfDate,
+        nationalId = user.nationalId,
+        email = user.email,
+        profilePhotoLocalPath = user.profilePhotoLocalPath,
+        address = user.address.toDto(),
+        phoneVerified = user.phoneVerified,
+        serviceCategory = entity.serviceCategory.name,
+        isAvailable = entity.isAvailable,
+        isOnJob = entity.isOnJob,
+        yearsOfExperience = entity.yearsOfExperience,
+        bio = entity.bio,
+        averageRating = entity.averageRating,
+        reviewCount = entity.reviewCount,
+        isOnline = entity.isOnline,
+        lastSeen = entity.lastSeen,
+        currentLatitude = entity.currentLatitude,
+        currentLongitude = entity.currentLongitude,
+        fcmToken = user.fcmToken,
+        workRadiusKm = entity.workRadiusKm,
+        totalJobs = entity.totalJobs,
+        completedJobs = entity.completedJobs,
+        cancelledJobs = entity.cancelledJobs,
+        createdAt = entity.createdAt,
+        updatedAt = entity.updatedAt
     )
 }
 
-private fun Location.toDomain(): Address {
-    val fullAddress = listOfNotNull(city, state, country)
-        .filter { it.isNotBlank() }
-        .joinToString(", ")
-
-    return Address(
-        id = "",
-        fullAddress = fullAddress,
-        location = Address.Location(0.0, 0.0),
-        floor = "",
-        apartmentNo = ""
+fun toSnapshot(dto: TechnicianDto): TechnicianSnapshotDto {
+    return TechnicianSnapshotDto(
+        id = dto.id,
+        firstName = dto.firstName,
+        lastName = dto.lastName,
+        phone = dto.phoneNumber,
+        profilePhotoLocalPath = dto.profilePhotoLocalPath,
+        serviceCategory = dto.serviceCategory,
+        averageRating = dto.averageRating,
     )
 }
 
-private fun mapSpecialtyToCategory(specialty: String?): ServiceCategory {
-    return when (specialty?.lowercase()) {
-        "plumbing" -> ServiceCategory.PLUMBING
-        "electricity", "electrical" -> ServiceCategory.ELECTRICITY
-        "painting" -> ServiceCategory.PAINTING
-        "carpentry" -> ServiceCategory.CARPENTRY
-        "conditioning", "hvac" -> ServiceCategory.CONDITIONING
-        else -> ServiceCategory.ELECTRICITY // Default
-    }
-}
+data class TechnicianSnapshotDto(
+    @PropertyName("id") val id: String = "",
+    @PropertyName("first_name") val firstName: String = "",
+    @PropertyName("last_name") val lastName: String = "",
+    @PropertyName("phone") val phone: String = "",
+    @PropertyName("profile_photo_local_path") val profilePhotoLocalPath: String? = null,
+    @PropertyName("service_category") val serviceCategory: String = "",
+    @PropertyName("average_rating") val averageRating: Float = 0.0f,
+    @PropertyName("hourly_rate") val hourlyRate: Double = 0.0
+)

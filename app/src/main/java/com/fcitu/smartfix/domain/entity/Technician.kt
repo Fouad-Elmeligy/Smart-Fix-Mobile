@@ -11,5 +11,14 @@ data class Technician(
     val bio: String,
     val averageRating: Float,
     val reviewCount: Int,
-    val reviews: List<Review>,
+    val isOnline: Boolean = false,
+    val lastSeen: Long = System.currentTimeMillis(),
+    val currentLatitude: Double? = null,
+    val currentLongitude: Double? = null,
+    val workRadiusKm: Int = 10,
+    val totalJobs: Int = 0,
+    val completedJobs: Int = 0,
+    val cancelledJobs: Int = 0,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
 )

@@ -10,8 +10,7 @@ import org.koin.dsl.module
 
 val dataSourceModule = module {
     // Application Scope
-    single(named("ApplicationScope")) { CoroutineScope(Dispatchers.IO + SupervisorJob()) }
 
     // Data Sources
-    single { UserDataStore(androidContext(), get(named("ApplicationScope"))) }
+    single { UserDataStore(androidContext()) }
 }

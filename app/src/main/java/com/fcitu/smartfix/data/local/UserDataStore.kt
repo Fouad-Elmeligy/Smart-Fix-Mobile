@@ -8,69 +8,56 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.fcitu.smartfix.domain.model.UserRole
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_prefs")
 
 class UserDataStore(
     private val context: Context,
-    private val externalScope: CoroutineScope
 ) {
-
-    @Volatile
-    private var _cachedAccessToken: String? = null
-    val cachedAccessToken: String? get() = _cachedAccessToken
 
     companion object {
         private val IS_LOGGED_IN = booleanPreferencesKey("is_logged_in")
         private val USER_ROLE = stringPreferencesKey("user_role")
-        private val ACCESS_TOKEN = stringPreferencesKey("access_token")
-        private val REFRESH_TOKEN = stringPreferencesKey("refresh_token")
+        private val USER_ID = stringPreferencesKey("user_id")
+        private val CACHED_NAME = stringPreferencesKey("cached_name")
+        private val IS_FIRST_LAUNCH = booleanPreferencesKey("is_first_launch")
+        private val PHONE_VERIFIED = booleanPreferencesKey("phone_verified")
     }
 
     suspend fun saveSession(
         role: UserRole,
         isLoggedIn: Boolean,
-        accessToken: String,
-        refreshToken: String
+        userId: String,
+        cachedName: String,
+        isFirstLaunch: Boolean
     ) {
-        context.dataStore.edit { preferences ->
-            preferences[IS_LOGGED_IN] = isLoggedIn
-            preferences[USER_ROLE] = role.name
-            preferences[ACCESS_TOKEN] = accessToken
-            preferences[REFRESH_TOKEN] = refreshToken
+        context.dataStore.edit { p ->
+            p[IS_LOGGED_IN] = isLoggedIn
+            p[USER_ROLE] = role.name
+            p[USER_ID] = userId
+            p[CACHED_NAME] = cachedName
+            p[IS_FIRST_LAUNCH] = isFirstLaunch
         }
     }
 
-    val accessToken: Flow<String?> = context.dataStore.data
-        .map { it[ACCESS_TOKEN] }
+    val isLoggedIn: Flow<Boolean> = context.dataStore.data.map { it[IS_LOGGED_IN] ?: false }
+    val userRole: Flow<UserRole?> =
+        context.dataStore.data.map { it[USER_ROLE]?.let { r -> UserRole.valueOf(r) } }
+    val userId: Flow<String?> = context.dataStore.data.map { it[USER_ID] }
 
-    val refreshToken: Flow<String?> = context.dataStore.data
-        .map { it[REFRESH_TOKEN] }
-
-    val isLoggedIn: Flow<Boolean> = context.dataStore.data
-        .map { preferences ->
-            preferences[IS_LOGGED_IN] ?: false
-        }
-
-    val userRole: Flow<UserRole?> = context.dataStore.data
-        .map { preferences ->
-            preferences[USER_ROLE]?.let { UserRole.valueOf(it) }
-        }
-
-    init {
-        externalScope.launch {
-            accessToken.collectLatest { token ->
-                _cachedAccessToken = token
-            }
-        }
+    suspend fun setPhoneVerified(verified: Boolean) {
+        context.dataStore.edit { it[PHONE_VERIFIED] = verified }
     }
-
+    val cachedName: Flow<String?> = context.dataStore.data.map { it[CACHED_NAME] }
+    val isFirstLaunch: Flow<Boolean?> = context.dataStore.data.map { it[IS_FIRST_LAUNCH] }
     suspend fun clearSession() {
-        context.dataStore.edit { it.clear() }
-    }
-}
+        context.dataStore.edit { p ->
+            p.remove(IS_LOGGED_IN)
+            p.remove(USER_ROLE)
+            p.remove(USER_ID)
+            p.remove(CACHED_NAME)
+            p.remove(PHONE_VERIFIED)
+        }
+    }}
