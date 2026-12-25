@@ -43,13 +43,18 @@ class UserDataStore(
     }
 
     val isLoggedIn: Flow<Boolean> = context.dataStore.data.map { it[IS_LOGGED_IN] ?: false }
-    val userRole: Flow<UserRole?> =
-        context.dataStore.data.map { it[USER_ROLE]?.let { r -> UserRole.valueOf(r) } }
+
+    // Safe parse: an unknown stored value must never crash the Splash screen.
+    val userRole: Flow<UserRole?> = context.dataStore.data.map { prefs ->
+        prefs[USER_ROLE]?.let { role -> runCatching { UserRole.valueOf(role) }.getOrNull() }
+    }
+
     val userId: Flow<String?> = context.dataStore.data.map { it[USER_ID] }
 
     suspend fun setPhoneVerified(verified: Boolean) {
         context.dataStore.edit { it[PHONE_VERIFIED] = verified }
     }
+
     val cachedName: Flow<String?> = context.dataStore.data.map { it[CACHED_NAME] }
 
     /**

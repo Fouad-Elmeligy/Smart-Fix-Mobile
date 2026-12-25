@@ -21,6 +21,11 @@ class LoginUseCase(
         )
     }
 
+    suspend fun resetPassword(email: String) {
+        if (!isEmailValid(email)) throw InvalidEmailException(email)
+        authenticationRepository.resetPassword(email)
+    }
+
     fun isEmailValid(email: String): Boolean {
         return emailValidator.isValid(email = email)
     }
