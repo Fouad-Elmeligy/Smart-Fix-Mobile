@@ -1,9 +1,11 @@
 package com.fcitu.smartfix.ui.screen.customer.home
 
-import android.widget.Toast
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
+import com.fcitu.smartfix.R
+import com.fcitu.smartfix.ui.designSystem.components.snackBar.LocalSnackBarHostController
+import com.fcitu.smartfix.ui.designSystem.components.snackBar.SnackBarData
 import com.fcitu.smartfix.ui.navigation.Route
 import com.fcitu.smartfix.ui.utils.EffectHandler
 import kotlinx.coroutines.flow.SharedFlow
@@ -13,7 +15,8 @@ fun HomeEffectsHandler(
     effects: SharedFlow<HomeUiEffect>,
     navController: NavController
 ) {
-    val context = LocalContext.current
+    val snackBarHostController = LocalSnackBarHostController.current
+    val errorTitle = stringResource(R.string.error_something_went_wrong)
 
     EffectHandler(effects = effects) { effect ->
         when (effect) {
@@ -31,7 +34,13 @@ fun HomeEffectsHandler(
                 navController.navigate(Route.TechnicianList)
             }
             is HomeUiEffect.ShowError -> {
-                Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
+                snackBarHostController.showSnackBar(
+                    SnackBarData(
+                        title = errorTitle,
+                        message = effect.message,
+                        isError = true
+                    )
+                )
             }
         }
     }
