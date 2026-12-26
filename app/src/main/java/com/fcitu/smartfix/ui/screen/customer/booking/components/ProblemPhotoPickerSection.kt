@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -38,9 +39,11 @@ import androidx.compose.ui.unit.sp
 import coil.compose.rememberAsyncImagePainter
 import com.fcitu.smartfix.R
 import com.fcitu.smartfix.ui.designSystem.components.text.Text
+import com.fcitu.smartfix.ui.designSystem.theme.AccentOrange
 import com.fcitu.smartfix.ui.designSystem.theme.Cairo
-
-private const val MAX_PHOTOS = 10
+import com.fcitu.smartfix.ui.designSystem.theme.PrimaryOrangeLight
+import com.fcitu.smartfix.ui.designSystem.theme.ScreenBackgroundLight
+import com.fcitu.smartfix.ui.screen.customer.booking.BookingUiState
 
 @Composable
 fun ProblemPhotoPickerSection(
@@ -56,16 +59,16 @@ fun ProblemPhotoPickerSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Problem Photos",
+                text = stringResource(R.string.booking_photos_label),
                 style = TextStyle(
                     fontFamily = Cairo,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp
                 )
             )
-            if (problemPhotos.size >= MAX_PHOTOS) {
+            if (problemPhotos.size >= BookingUiState.MAX_PHOTOS) {
                 Text(
-                    text = "Maximum 10 photos reached",
+                    text = stringResource(R.string.booking_photos_limit_reached),
                     style = TextStyle(
                         fontFamily = Cairo,
                         color = Color.Red,
@@ -87,7 +90,7 @@ fun ProblemPhotoPickerSection(
                     onRemove = { onRemovePhoto(uri) }
                 )
             }
-            if (problemPhotos.size < MAX_PHOTOS) {
+            if (problemPhotos.size < BookingUiState.MAX_PHOTOS) {
                 item {
                     AddPhotoItem(onClick = onAddPhotoClicked)
                 }
@@ -105,11 +108,11 @@ private fun PhotoThumbnailItem(
     Box(modifier = modifier.size(80.dp)) {
         Image(
             painter = rememberAsyncImagePainter(uri),
-            contentDescription = "Problem Photo",
+            contentDescription = stringResource(R.string.booking_photo_content_description),
             modifier = Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFFF2F4F7)),
+                .background(ScreenBackgroundLight),
             contentScale = ContentScale.Crop
         )
         IconButton(
@@ -123,7 +126,7 @@ private fun PhotoThumbnailItem(
         ) {
             Icon(
                 painter = painterResource(id = R.drawable.ic_cancel),
-                contentDescription = "Remove photo",
+                contentDescription = stringResource(R.string.booking_remove_photo_content_description),
                 tint = Color.Red,
                 modifier = Modifier.size(16.dp)
             )
@@ -136,12 +139,12 @@ private fun AddPhotoItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val dashedColor = Color(0xFFFFA500)
+    val dashedColor = AccentOrange
     Box(
         modifier = modifier
             .size(80.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFFFFF7F0))
+            .background(PrimaryOrangeLight)
             .drawBehind {
                 drawRoundRect(
                     color = dashedColor,
@@ -158,13 +161,13 @@ private fun AddPhotoItem(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
                 painter = painterResource(id = R.drawable.ic_camera),
-                contentDescription = "Add Photo",
+                contentDescription = stringResource(R.string.booking_add_photo),
                 tint = dashedColor,
                 modifier = Modifier.size(24.dp)
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Add Photo",
+                text = stringResource(R.string.booking_add_photo),
                 style = TextStyle(
                     fontFamily = Cairo,
                     color = dashedColor,

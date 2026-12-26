@@ -20,13 +20,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fcitu.smartfix.R
 import com.fcitu.smartfix.ui.designSystem.components.text.Text
 import com.fcitu.smartfix.ui.designSystem.components.textField.TextField
+import com.fcitu.smartfix.ui.designSystem.theme.AccentOrange
 import com.fcitu.smartfix.ui.designSystem.theme.Cairo
 
 @Composable
@@ -40,10 +41,10 @@ fun LocationSelectionSection(
         TextField(
             value = location,
             onValueChanged = onLocationChanged,
-            title = "Location",
-            hint = "Enter your address",
+            title = stringResource(R.string.booking_location_label),
+            hint = stringResource(R.string.booking_location_hint),
             trailingIcon = painterResource(id = R.drawable.ic_location),
-            trailingIconTint = Color(0xFFFFA500),
+            trailingIconTint = AccentOrange,
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -69,7 +70,7 @@ fun LocationSelectionSection(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_my_location),
-                    contentDescription = "Select Location",
+                    contentDescription = stringResource(R.string.booking_select_location),
                     tint = Color(0xFFB71C1C),
                     modifier = Modifier
                         .padding(16.dp)

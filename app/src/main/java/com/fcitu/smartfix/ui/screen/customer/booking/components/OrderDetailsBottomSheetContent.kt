@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -34,7 +35,10 @@ import coil.compose.rememberAsyncImagePainter
 import com.fcitu.smartfix.R
 import com.fcitu.smartfix.ui.designSystem.components.button.PrimaryButton
 import com.fcitu.smartfix.ui.designSystem.components.text.Text
+import com.fcitu.smartfix.ui.designSystem.theme.AccentOrange
 import com.fcitu.smartfix.ui.designSystem.theme.Cairo
+import com.fcitu.smartfix.ui.designSystem.theme.PrimaryOrange
+import com.fcitu.smartfix.ui.designSystem.theme.ScreenBackgroundLight
 import com.fcitu.smartfix.ui.designSystem.theme.SmartFixTheme
 
 @Composable
@@ -54,7 +58,7 @@ fun OrderDetailsBottomSheetContent(
     ) {
         // Sheet Title
         Text(
-            text = "Orders Details",
+            text = stringResource(R.string.booking_sheet_title),
             style = TextStyle(
                 fontFamily = Cairo,
                 fontWeight = FontWeight.Bold,
@@ -67,7 +71,7 @@ fun OrderDetailsBottomSheetContent(
 
         // Problem Title
         Text(
-            text = "Title",
+            text = stringResource(R.string.booking_sheet_title_label),
             style = TextStyle(
                 fontFamily = Cairo,
                 fontWeight = FontWeight.Bold,
@@ -87,7 +91,7 @@ fun OrderDetailsBottomSheetContent(
         // Problem Photos
         if (problemPhotos.isNotEmpty()) {
             Text(
-                text = "Problem photo",
+                text = stringResource(R.string.booking_sheet_photos_label),
                 style = TextStyle(
                     fontFamily = Cairo,
                     fontWeight = FontWeight.Bold,
@@ -104,11 +108,11 @@ fun OrderDetailsBottomSheetContent(
                         modifier = Modifier
                             .size(80.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFFF2F4F7))
+                            .background(ScreenBackgroundLight)
                     ) {
                         Image(
                             painter = rememberAsyncImagePainter(uri),
-                            contentDescription = "Problem Photo",
+                            contentDescription = stringResource(R.string.booking_photo_content_description),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -119,7 +123,7 @@ fun OrderDetailsBottomSheetContent(
 
         // Description
         Text(
-            text = "Description",
+            text = stringResource(R.string.booking_sheet_description_label),
             style = TextStyle(
                 fontFamily = Cairo,
                 fontWeight = FontWeight.Bold,
@@ -136,20 +140,22 @@ fun OrderDetailsBottomSheetContent(
             modifier = Modifier.padding(bottom = 12.dp)
         )
 
-        // Distance & Location Row
+        // Location Row — single row: icon + address text.
+        // (Previously the icon was in an empty separate row, leaving a
+        // stray orange icon with no text next to it.)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_location),
                     contentDescription = null,
-                    tint = Color(0xFFFFA500),
+                    tint = AccentOrange,
                     modifier = Modifier.size(16.dp)
                 )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = location,
                     style = TextStyle(
@@ -158,23 +164,16 @@ fun OrderDetailsBottomSheetContent(
                         color = Color.Gray
                     )
                 )
-                Spacer(modifier = Modifier.width(4.dp))
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_location),
-                    contentDescription = null,
-                    tint = Color.Red,
-                    modifier = Modifier.size(16.dp)
-                )
             }
         }
         Spacer(modifier = Modifier.height(24.dp))
 
         // Find Available Technician Button
         PrimaryButton(
-            text = "Find Available Technician",
+            text = stringResource(R.string.booking_sheet_find_technician),
             onClick = onFindAvailableTechnicianClicked,
             isLoading = isLoading,
-            containerColor = Color(0xFFFF5500),
+            containerColor = PrimaryOrange,
             modifier = Modifier.fillMaxWidth()
         )
     }
