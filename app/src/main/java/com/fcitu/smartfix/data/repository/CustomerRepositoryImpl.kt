@@ -22,8 +22,15 @@ class CustomerRepositoryImpl(
     override suspend fun getProfile(): User {
         val uid = auth.currentUser?.uid ?: throw Exception("Not Signed In")
         val snap = collection.document(uid).get().await()
+        if (!snap.exists()) {
+            throw Exception(
+                "Profile document not found: users/$uid " +
+                    "(the Firestore document ID must equal the Auth UID)"
+            )
+        }
         val dto = snap.toObject<UserDto>()
-        return dto?.toEntity() ?: throw Exception("User Not Found")
+        return dto?.toEntity()
+            ?: throw Exception("Cannot parse the profile document users/$uid")
     }
 
     override fun observeProfile(): Flow<User?> = callbackFlow {
