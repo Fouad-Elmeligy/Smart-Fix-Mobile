@@ -177,7 +177,7 @@ fun PhoneImage(phoneNumber: String?) {
         contentAlignment = Alignment.Center
     ) {
         Image(
-            painterResource(R.drawable.phone_icon),
+            painter = painterResource(R.drawable.phone_icon),
             contentDescription = "Phone Icon",
             modifier = Modifier.size(16.dp)
         )

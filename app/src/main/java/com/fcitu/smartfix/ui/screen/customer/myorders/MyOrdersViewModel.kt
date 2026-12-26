@@ -26,7 +26,7 @@ class MyOrdersViewModel(
     }
 
 
-    // ── Load Orders ───────────────────────────────────────────────────────────
+    // ── Load Orders ───────────────────────────────────────────────────────
     private fun loadOrders() {
         val isCurrentlyLoading = state.value.isLoadingActive || state.value.isLoadingHistory
         if (isCurrentlyLoading) return
@@ -111,7 +111,7 @@ class MyOrdersViewModel(
     }
 
 
-    // ── Fetch Technicians ─────────────────────────────────────────────────────
+    // ── Fetch Technicians ──────────────────────────────────────────────
     private suspend fun fetchTechnicianForOrders(orders: List<Order>): Map<String, Technician> {
         return coroutineScope {
             orders.map { order ->
@@ -131,7 +131,7 @@ class MyOrdersViewModel(
         }
     }
 
-    // ── Listeners ─────────────────────────────────────────────────────────────
+    // ── Listeners ──────────────────────────────────────────────────────
     override fun onTabSelected(tab: OrdersTab) {
         updateState { it.copy(selectedTab = tab) }
     }
