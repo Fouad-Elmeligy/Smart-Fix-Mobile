@@ -2,17 +2,14 @@ package com.fcitu.smartfix.ui.screen.customer.techniciansList
 
 import androidx.lifecycle.viewModelScope
 import com.fcitu.smartfix.domain.entity.Address
-import com.fcitu.smartfix.domain.entity.Review
 import com.fcitu.smartfix.domain.entity.Technician
 import com.fcitu.smartfix.domain.entity.User
 import com.fcitu.smartfix.domain.model.ServiceCategory
 import com.fcitu.smartfix.domain.model.UserRole
 import com.fcitu.smartfix.ui.shared.BaseViewModel
-import com.fcitu.smartfix.ui.utils.now
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.datetime.LocalDateTime
 import java.util.Locale
 
 class TechnicianListViewModel :
@@ -38,14 +35,11 @@ class TechnicianListViewModel :
                     phoneNumber = "050000000$index",
                     firstName = "Technician",
                     lastName = "#$index",
-                    username = "tech_$index",
                     birthOfDate = "1990-01-01",
                     nationalId = "123456789$index",
                     email = "tech$index@example.com",
                     role = UserRole.TECHNICIAN,
-                    profilePhotoUrl = "https://ui-avatars.com/api/?name=Tech+$index",
                     address = Address(
-                        id = index.toString(),
                         fullAddress = "123 Main St, City $index",
                         location = Address.Location(
                             latitude = 37.7749 + index * 0.01,
@@ -69,16 +63,7 @@ class TechnicianListViewModel :
                 yearsOfExperience = (2..10).random(),
                 bio = "Experienced technician providing high-quality repair services with focus on reliability.",
                 averageRating = (3..5).random().toFloat(),
-                reviewCount = (10..50).random(),
-                reviews = List(3) { index ->
-                    Review(
-                        id = index.toString(),
-                        reviewerName = if (index % 2 == 0) "Ahmed Mohamed" else "Sara Ahmed",
-                        rating = if (index % 3 == 0) 4 else 5,
-                        comment = "Service number $index: Very professional and efficient. Highly recommended!",
-                        createdAt = LocalDateTime.now()
-                    )
-                }
+                reviewCount = (10..50).random()
             )
         }
     }
