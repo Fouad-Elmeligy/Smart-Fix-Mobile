@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,6 +24,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import java.io.File
 import com.fcitu.smartfix.R
 import com.fcitu.smartfix.ui.designSystem.components.text.Text
 import com.fcitu.smartfix.ui.screen.customer.home.UserProfileState
@@ -100,7 +102,7 @@ fun UserProfileHeader(userState: UserProfileState, modifier: Modifier = Modifier
                     )
                 }
                 //------Profile Photo--------------------------
-                ProfilePhoto(userState.user.profilePhotoUrl)
+                ProfilePhoto(userState.user.profilePhotoLocalPath)
 
             }
         }
@@ -125,7 +127,15 @@ fun ProfilePhoto(
             color = borderColor ?: Color.White,
             shape = CircleShape
         )
-    if (imageUrl.isNullOrBlank() || imageUrl.isEmpty()) {
+    // The profile photo is stored as a local file path — wrap it in File so Coil can load it.
+    val model = remember(imageUrl) {
+        when {
+            imageUrl.isNullOrBlank() -> null
+            imageUrl.startsWith("/") -> File(imageUrl)
+            else -> imageUrl
+        }
+    }
+    if (model == null) {
         Image(
             painter = painterResource(R.drawable.avatar),
             contentDescription = "Profile Icon",
@@ -134,7 +144,7 @@ fun ProfilePhoto(
         )
     } else {
         AsyncImage(
-            model = imageUrl,
+            model = model,
             contentDescription = "Profile Photo",
             contentScale = ContentScale.Fit,
             modifier = imageModifier,

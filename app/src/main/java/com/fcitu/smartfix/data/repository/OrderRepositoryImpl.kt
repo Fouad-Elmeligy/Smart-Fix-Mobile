@@ -24,16 +24,48 @@ class OrderRepositoryImpl(
     private val ordersCollection get() = db.collection("orders")
 
     override suspend fun getCustomerOrders(): List<Order> {
-        TODO()
+        val uid = currentCustomerId() ?: throw Exception("Not Signed In")
+        val snap = ordersCollection
+            .whereEqualTo("customer.id", uid)
+            .limit(100)
+            .get()
+            .await()
+        return snap.documents.mapNotNull { it.toObject<OrderDto>()?.toEntity() }
+            .sortedByDescending { it.timeline.createdAt ?: 0L }
     }
 
-    override suspend fun getOrdersByStatus(status: String): List<Order> {
-        TODO("Not yet implemented")
+    // Equality filters only (customer.id + status IN) — no composite index required.
+    // Sorting by created_at is done in memory to avoid needing a composite index.
+    override suspend fun getOrdersByStatuses(statuses: List<OrderStatus>): List<Order> {
+        if (statuses.isEmpty()) return emptyList()
+        val uid = currentCustomerId() ?: throw Exception("Not Signed In")
+        val snap = ordersCollection
+            .whereEqualTo("customer.id", uid)
+            .whereIn("status", statuses.map { it.name })
+            .get()
+            .await()
+        return snap.documents.mapNotNull { it.toObject<OrderDto>()?.toEntity() }
+            .sortedByDescending { it.timeline.createdAt ?: 0L }
     }
 
     override suspend fun getActivePendingOrder(): Order? {
-        TODO("Not yet implemented")
+        val uid = currentCustomerId() ?: throw Exception("Not Signed In")
+        val snap = ordersCollection
+            .whereEqualTo("customer.id", uid)
+            .whereIn(
+                "status",
+                listOf(
+                    OrderStatus.PENDING_ASSIGNMENT.name,
+                    OrderStatus.PENDING_CONFIRMATION.name
+                )
+            )
+            .limit(1)
+            .get()
+            .await()
+        return snap.documents.firstOrNull()?.toObject<OrderDto>()?.toEntity()
     }
+
+    private fun currentCustomerId(): String? = auth.currentUser?.uid
 
     override suspend fun getTechnicianOrders(): List<Order> {
         TODO("Not yet implemented")
