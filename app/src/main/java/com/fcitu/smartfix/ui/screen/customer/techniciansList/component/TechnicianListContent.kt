@@ -46,16 +46,8 @@ fun TechnicianListContent(
                                 reviewCount = "${technician.reviewCount}",
                                 experience = "${technician.yearsOfExperience} years",
                                 bio = technician.bio,
-                                reviews = technician.reviews.map { review ->
-                                    ReviewUiState(
-                                        id = review.id,
-                                        reviewerName = review.reviewerName,
-                                        rating = review.rating,
-                                        comment = review.comment,
-                                        date = review.createdAt.formatAsTime()
-                                    )
-                                },
-                                profilePhotoUrl = technician.user.profilePhotoUrl,
+                                reviews = emptyList(), // TODO: fetch real reviews (reviews feature)
+                                profilePhotoUrl = technician.user.profilePhotoLocalPath ?: "",
                                 isOnline = technician.isAvailable,
                             ),
                             onClickOrderNow = { listener.onClickOrderNow(technician) },
