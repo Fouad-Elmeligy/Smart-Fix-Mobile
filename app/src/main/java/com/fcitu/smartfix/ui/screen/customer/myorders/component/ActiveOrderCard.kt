@@ -33,7 +33,7 @@ import com.fcitu.smartfix.ui.designSystem.components.text.Text
 import com.fcitu.smartfix.ui.designSystem.theme.Cairo
 import com.fcitu.smartfix.ui.screen.customer.home.component.ProfilePhoto
 import com.fcitu.smartfix.ui.utils.makePhoneCall
-import com.fcitu.smartfix.ui.utils.toOrderTimeFormat
+import com.fcitu.smartfix.ui.utils.formatAsTime
 
 @Composable
 fun ActiveOrderCard(
@@ -61,7 +61,7 @@ fun ActiveOrderCard(
             OrderHeaderRow(
                 serviceCategory = order.details.serviceCategory,
                 title = order.details.title,
-                time = order.timeline.acceptedAt.toOrderTimeFormat()
+                time = order.timeline.acceptedAt.formatAsTime()
             )
 
             // Divider
@@ -92,7 +92,7 @@ private fun TechnicianInfoRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ProfilePhoto(
-            imageUrl = technician?.user?.profilePhotoUrl,
+            imageUrl = technician?.user?.profilePhotoLocalPath,
             borderWidth = 3.dp,
             imageSize = 60.dp
         )
@@ -103,7 +103,7 @@ private fun TechnicianInfoRow(
             horizontalAlignment = Alignment.Start
         ) {
             Text(
-                text = technician?.user?.username + "daskjdas" ?: "Unassigned",
+                text = technician?.user?.username ?: "Unassigned",
                 style = TextStyle(
                     fontFamily = Cairo,
                     color = Color(0xFF000000),
@@ -177,7 +177,7 @@ fun PhoneImage(phoneNumber: String?) {
         contentAlignment = Alignment.Center
     ) {
         Image(
-            painter = painterResource(R.drawable.phone_icon),
+            painterResource(R.drawable.phone_icon),
             contentDescription = "Phone Icon",
             modifier = Modifier.size(16.dp)
         )
