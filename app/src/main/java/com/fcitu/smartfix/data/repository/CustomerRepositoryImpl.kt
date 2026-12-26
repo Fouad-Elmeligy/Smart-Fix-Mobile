@@ -1,14 +1,19 @@
 package com.fcitu.smartfix.data.repository
 
 import com.fcitu.smartfix.data.remote.firebase.dto.UserDto
+import com.fcitu.smartfix.data.remote.firebase.mapper.mapFirebaseException
 import com.fcitu.smartfix.data.remote.mapper.toDto
 import com.fcitu.smartfix.data.remote.mapper.toEntity
 import com.fcitu.smartfix.domain.entity.Address
 import com.fcitu.smartfix.domain.entity.User
+import com.fcitu.smartfix.domain.exception.BadRequestException
+import com.fcitu.smartfix.domain.exception.NotFoundException
+import com.fcitu.smartfix.domain.exception.SessionExpiredException
 import com.fcitu.smartfix.domain.repository.CustomerRepository
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.toObject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -19,18 +24,26 @@ class CustomerRepositoryImpl(
     private val db: FirebaseFirestore
 ) : CustomerRepository {
     private val collection get() = db.collection("users")
+
     override suspend fun getProfile(): User {
-        val uid = auth.currentUser?.uid ?: throw Exception("Not Signed In")
-        val snap = collection.document(uid).get().await()
-        if (!snap.exists()) {
-            throw Exception(
-                "Profile document not found: users/$uid " +
-                    "(the Firestore document ID must equal the Auth UID)"
-            )
+        val uid = auth.currentUser?.uid
+            ?: throw SessionExpiredException()
+
+        val snap = try {
+            collection.document(uid).get().await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
         }
+
+        if (!snap.exists()) {
+            throw NotFoundException("Profile document not found: users/$uid")
+        }
+
         val dto = snap.toObject<UserDto>()
         return dto?.toEntity()
-            ?: throw Exception("Cannot parse the profile document users/$uid")
+            ?: throw BadRequestException("Cannot parse the profile document users/$uid")
     }
 
     override fun observeProfile(): Flow<User?> = callbackFlow {

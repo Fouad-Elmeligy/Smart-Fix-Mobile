@@ -16,7 +16,7 @@ fun HomeEffectsHandler(
     navController: NavController
 ) {
     val snackBarHostController = LocalSnackBarHostController.current
-    val errorTitle = stringResource(R.string.error_something_went_wrong)
+    val errorTitle = stringResource(R.string.snackbar_error_title)
 
     EffectHandler(effects = effects) { effect ->
         when (effect) {

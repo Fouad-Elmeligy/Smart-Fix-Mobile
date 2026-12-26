@@ -1,9 +1,11 @@
 package com.fcitu.smartfix.data.repository
 
 import com.fcitu.smartfix.data.remote.firebase.dto.OrderDto
+import com.fcitu.smartfix.data.remote.firebase.mapper.mapFirebaseException
 import com.fcitu.smartfix.data.remote.mapper.toDto
 import com.fcitu.smartfix.data.remote.mapper.toEntity
 import com.fcitu.smartfix.domain.entity.Order
+import com.fcitu.smartfix.domain.exception.SessionExpiredException
 import com.fcitu.smartfix.domain.model.OrderStatus
 import com.fcitu.smartfix.domain.model.ServiceCategory
 import com.fcitu.smartfix.domain.repository.OrderRepository
@@ -12,6 +14,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.toObject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -24,12 +27,18 @@ class OrderRepositoryImpl(
     private val ordersCollection get() = db.collection("orders")
 
     override suspend fun getCustomerOrders(): List<Order> {
-        val uid = currentCustomerId() ?: throw Exception("Not Signed In")
-        val snap = ordersCollection
-            .whereEqualTo("customer.id", uid)
-            .limit(100)
-            .get()
-            .await()
+        val uid = currentCustomerId() ?: throw SessionExpiredException()
+        val snap = try {
+            ordersCollection
+                .whereEqualTo("customer.id", uid)
+                .limit(100)
+                .get()
+                .await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
+        }
         return snap.documents.mapNotNull { it.toObject<OrderDto>()?.toEntity() }
             .sortedByDescending { it.timeline.createdAt ?: 0L }
     }
@@ -38,30 +47,42 @@ class OrderRepositoryImpl(
     // Sorting by created_at is done in memory to avoid needing a composite index.
     override suspend fun getOrdersByStatuses(statuses: List<OrderStatus>): List<Order> {
         if (statuses.isEmpty()) return emptyList()
-        val uid = currentCustomerId() ?: throw Exception("Not Signed In")
-        val snap = ordersCollection
-            .whereEqualTo("customer.id", uid)
-            .whereIn("status", statuses.map { it.name })
-            .get()
-            .await()
+        val uid = currentCustomerId() ?: throw SessionExpiredException()
+        val snap = try {
+            ordersCollection
+                .whereEqualTo("customer.id", uid)
+                .whereIn("status", statuses.map { it.name })
+                .get()
+                .await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
+        }
         return snap.documents.mapNotNull { it.toObject<OrderDto>()?.toEntity() }
             .sortedByDescending { it.timeline.createdAt ?: 0L }
     }
 
     override suspend fun getActivePendingOrder(): Order? {
-        val uid = currentCustomerId() ?: throw Exception("Not Signed In")
-        val snap = ordersCollection
-            .whereEqualTo("customer.id", uid)
-            .whereIn(
-                "status",
-                listOf(
-                    OrderStatus.PENDING_ASSIGNMENT.name,
-                    OrderStatus.PENDING_CONFIRMATION.name
+        val uid = currentCustomerId() ?: throw SessionExpiredException()
+        val snap = try {
+            ordersCollection
+                .whereEqualTo("customer.id", uid)
+                .whereIn(
+                    "status",
+                    listOf(
+                        OrderStatus.PENDING_ASSIGNMENT.name,
+                        OrderStatus.PENDING_CONFIRMATION.name
+                    )
                 )
-            )
-            .limit(1)
-            .get()
-            .await()
+                .limit(1)
+                .get()
+                .await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
+        }
         return snap.documents.firstOrNull()?.toObject<OrderDto>()?.toEntity()
     }
 
