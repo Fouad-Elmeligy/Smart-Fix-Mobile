@@ -24,6 +24,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.tasks.await
 
 class AuthRepositoryImpl(
@@ -74,10 +75,9 @@ class AuthRepositoryImpl(
             birthday = birthday,
             nationalId = nationalId,
             location = location,
-            role = UserRole.CUSTOMER,
         )
         // Customer profile lives only in the `users` collection.
-        return persistProfile(uid, userDto, technicianDto = null)
+        return persistCustomerProfile(uid, userDto)
     }
 
     override suspend fun registerTechnician(
@@ -96,18 +96,6 @@ class AuthRepositoryImpl(
     ): User {
         val uid = createAuthAccount(email, password)
         val now = System.currentTimeMillis()
-        val userDto = buildUserDto(
-            uid = uid,
-            firstName = firstName,
-            lastName = lastName,
-            username = username,
-            phone = phone,
-            email = email,
-            birthday = birthday,
-            nationalId = nationalId,
-            location = location,
-            role = UserRole.TECHNICIAN,
-        )
         val technicianDto = TechnicianDto(
             id = uid,
             phoneNumber = phone,
@@ -126,9 +114,9 @@ class AuthRepositoryImpl(
             createdAt = now,
             updatedAt = now,
         )
-        // The base profile lives in `users` and the technician-specific data
-        // lives in `technicians`; both documents are written atomically.
-        return persistProfile(uid, userDto, technicianDto)
+        // The technician profile lives ONLY in the `technicians` collection:
+        // no document is written to `users` for technicians.
+        return persistTechnicianProfile(uid, technicianDto)
     }
 
     override suspend fun logout() {
@@ -227,23 +215,17 @@ class AuthRepositoryImpl(
     }
 
     /**
-     * Writes the profile document(s) in a single atomic batch. If the batch
-     * fails, Firestore writes nothing at all and the just-created Auth
-     * account is deleted, so a failed registration can never leave an orphan
-     * account without a profile.
+     * Writes the customer profile to `users`. A single Firestore document
+     * write is atomic by itself. If it fails, the just-created Auth account
+     * is deleted, so a failed registration can never leave an orphan account
+     * without a profile.
      */
-    private suspend fun persistProfile(
+    private suspend fun persistCustomerProfile(
         uid: String,
         userDto: UserDto,
-        technicianDto: TechnicianDto?,
     ): User {
         try {
-            val batch = firestore.batch()
-            batch.set(firestore.collection("users").document(uid), userDto)
-            technicianDto?.let {
-                batch.set(firestore.collection("technicians").document(uid), it)
-            }
-            batch.commit().await()
+            firestore.collection("users").document(uid).set(userDto).await()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -256,7 +238,50 @@ class AuthRepositoryImpl(
         return user
     }
 
+    /**
+     * Writes the technician profile to `technicians` only — never to `users`.
+     * A single Firestore document write is atomic by itself. If it fails, the
+     * just-created Auth account is deleted, so a failed registration can
+     * never leave an orphan account without a profile.
+     */
+    private suspend fun persistTechnicianProfile(
+        uid: String,
+        technicianDto: TechnicianDto,
+    ): User {
+        try {
+            firestore.collection("technicians").document(uid).set(technicianDto).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            deleteJustCreatedAuthUser()
+            throw mapFirebaseException(e)
+        }
+
+        val user = technicianDto.copy(id = uid).toEntity().user
+        saveSessionLocally(user)
+        return user
+    }
+
+    /**
+     * Resolves the profile of an authenticated user. The locally cached role
+     * decides which collection is read first, so the common case (session
+     * restore) is a single read; the other collection is only a fallback —
+     * e.g. right after login, before any role has been cached for the
+     * account.
+     */
     private suspend fun fetchUserFromFirestore(uid: String): User {
+        val cachedRole = runCatching { identityRepository.getUserRole().first() }.getOrNull()
+
+        val user = if (cachedRole == UserRole.TECHNICIAN) {
+            fetchTechnicianProfile(uid) ?: fetchCustomerProfile(uid)
+        } else {
+            fetchCustomerProfile(uid) ?: fetchTechnicianProfile(uid)
+        }
+        return user ?: throw ProfileNotFoundException()
+    }
+
+    /** Returns the customer profile, or null when no document exists. */
+    private suspend fun fetchCustomerProfile(uid: String): User? {
         val doc = try {
             firestore.collection("users").document(uid).get().await()
         } catch (e: CancellationException) {
@@ -264,12 +289,25 @@ class AuthRepositoryImpl(
         } catch (e: Exception) {
             throw mapFirebaseException(e)
         }
-        if (!doc.exists()) {
-            throw ProfileNotFoundException()
-        }
-        val userDto = doc.toObject<UserDto>()
+        if (!doc.exists()) return null
+        val dto = doc.toObject<UserDto>()
             ?: throw SmartFixException("Cannot parse user profile")
-        return userDto.copy(id = uid).toEntity()
+        return dto.copy(id = uid).toEntity()
+    }
+
+    /** Returns the technician profile, or null when no document exists. */
+    private suspend fun fetchTechnicianProfile(uid: String): User? {
+        val doc = try {
+            firestore.collection("technicians").document(uid).get().await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
+        }
+        if (!doc.exists()) return null
+        val dto = doc.toObject<TechnicianDto>()
+            ?: throw SmartFixException("Cannot parse technician profile")
+        return dto.toEntity().user
     }
 
     private suspend fun saveSessionLocally(user: User) {
@@ -288,8 +326,9 @@ class AuthRepositoryImpl(
             throw e
         } catch (e: Exception) {
             // Best-effort: the Firestore side is already clean because the
-            // batch is atomic. If deletion fails, the next register attempt
-            // with the same email surfaces EmailAlreadyInUseException.
+            // profile write is a single atomic document write. If deletion
+            // fails, the next register attempt with the same email surfaces
+            // EmailAlreadyInUseException.
         }
     }
 
@@ -303,7 +342,6 @@ class AuthRepositoryImpl(
         birthday: String,
         nationalId: String,
         location: String?,
-        role: UserRole,
     ): UserDto {
         val now = System.currentTimeMillis()
         return UserDto(
@@ -315,7 +353,7 @@ class AuthRepositoryImpl(
             birthOfDate = birthday,
             nationalId = nationalId,
             email = email,
-            role = role.name,
+            role = UserRole.CUSTOMER.name,
             address = AddressDto(fullAddress = location ?: ""),
             createdAt = now,
             updatedAt = now

@@ -1,0 +1,63 @@
+rules_version = '2';
+
+// Smart Fix Mobile — Firestore security rules.
+//
+// Design decision: each role has ONE source of truth.
+//   - Customers live ONLY in `users`.
+//   - Technicians live ONLY in `technicians` (never in `users`).
+// Deploy with: firebase deploy --only firestore:rules
+// (requires firebase.json -> firestore.rules pointing at this file)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Customers: a customer reads/writes only their own document.
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid);
+      // delete intentionally denied until an account-deletion flow exists.
+    }
+
+    // Technicians: a technician creates/updates only their own document.
+    // Any signed-in user may READ technician profiles: customers browse the
+    // technicians list, order details and reviews.
+    // Exception to owner-only writes: submitting a review lets the customer
+    // update ONLY the rating counters of the technician document.
+    match /technicians/{uid} {
+      allow read: if isSignedIn();
+      allow create: if isOwner(uid);
+      allow update: if isOwner(uid)
+        || (isSignedIn()
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['average_rating', 'review_count']));
+      // delete intentionally denied.
+    }
+
+    // Reviews: created by the signed-in customer themselves; immutable
+    // afterwards from the client (average_rating is recalculated on the
+    // technician document, not by editing reviews).
+    match /reviews/{reviewId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.customer_id == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // TEMPORARY (loose): orders are exchanged between customers and
+    // technicians in real time. Tighten with per-participant validation
+    // once the order state machine is finalized.
+    match /orders/{orderId} {
+      allow read, write: if isSignedIn();
+    }
+
+    // Everything else is denied by default.
+  }
+}
