@@ -15,7 +15,6 @@ data class BookingUiState(
     val isShortTitleValid: Boolean = false,
     val isDetailedDescriptionValid: Boolean = false,
     val isLocationValid: Boolean = false,
-    val isFindServiceButtonEnabled: Boolean = false,
     val showOrderDetailsBottomSheet: Boolean = false,
     val showDeletePhotoDialog: Boolean = false,
     val photoToDelete: Uri? = null,
@@ -25,4 +24,11 @@ data class BookingUiState(
 ) {
     val isFormValid: Boolean
         get() = isShortTitleValid && isDetailedDescriptionValid && isLocationValid
+
+    companion object {
+        /** Shared limits so the UI and the ViewModel never drift apart. */
+        const val MAX_PHOTOS = 10
+        const val MAX_DESCRIPTION_LENGTH = 500
+        const val MAX_NOTES_LENGTH = 500
+    }
 }

@@ -8,18 +8,10 @@ class BookingViewModel(
     private val bookingUseCase: BookingUseCase,
 ) : BaseViewModel<BookingUiState, BookingUiEffect>(BookingUiState()), BookingInteractionListener {
 
-    private var serviceId: String = ""
+    private var serviceCategory: String = ""
 
-    fun setServiceId(id: String) {
-        serviceId = id
-    }
-
-    private fun validateForm() {
-        val currentState = state.value
-        val isButtonEnabled = currentState.isShortTitleValid &&
-                currentState.isDetailedDescriptionValid &&
-                currentState.isLocationValid
-        updateState { it.copy(isFindServiceButtonEnabled = isButtonEnabled) }
+    fun setServiceCategory(category: String) {
+        serviceCategory = category
     }
 
     override fun onShortTitleChanged(title: String) {
@@ -29,28 +21,37 @@ class BookingViewModel(
                 isShortTitleValid = title.isNotBlank()
             )
         }
-        validateForm()
     }
 
     override fun onDetailedDescriptionChanged(description: String) {
-        if (description.length > 500) return
+        if (description.length > BookingUiState.MAX_DESCRIPTION_LENGTH) return
         updateState {
             it.copy(
                 detailedDescription = description,
                 isDetailedDescriptionValid = description.isNotBlank()
             )
         }
-        validateForm()
     }
 
     override fun onProblemPhotoAdded(uris: List<Uri>) {
         val currentPhotos = state.value.problemPhotos.toMutableList()
+        var dropped = false
         uris.forEach { uri ->
-            if (currentPhotos.size < 10 && !currentPhotos.contains(uri)) {
-                currentPhotos.add(uri)
+            when {
+                currentPhotos.contains(uri) -> Unit // skip duplicates silently
+                currentPhotos.size < BookingUiState.MAX_PHOTOS -> currentPhotos.add(uri)
+                else -> dropped = true
             }
         }
         updateState { it.copy(problemPhotos = currentPhotos) }
+        if (dropped) {
+            emitEffect(
+                BookingUiEffect.ShowSnackBar(
+                    "You can add up to ${BookingUiState.MAX_PHOTOS} photos.",
+                    isError = true
+                )
+            )
+        }
     }
 
     override fun onProblemPhotoRemoved(uri: Uri) {
@@ -75,11 +76,10 @@ class BookingViewModel(
     }
 
     override fun onAddPhotoClicked() {
-        emitEffect(BookingUiEffect.LaunchImagePicker(10 - state.value.problemPhotos.size))
-    }
-
-    override fun onLocationClicked() {
-        emitEffect(BookingUiEffect.RequestLocation)
+        val remaining = BookingUiState.MAX_PHOTOS - state.value.problemPhotos.size
+        if (remaining > 0) {
+            emitEffect(BookingUiEffect.LaunchImagePicker(remaining))
+        }
     }
 
     override fun onFloorChanged(floor: String) {
@@ -91,12 +91,12 @@ class BookingViewModel(
     }
 
     override fun onAdditionalNotesChanged(notes: String) {
+        if (notes.length > BookingUiState.MAX_NOTES_LENGTH) return
         updateState { it.copy(additionalNotes = notes) }
     }
 
     override fun onFindServiceClicked() {
-        val currentState = state.value
-        if (currentState.isFormValid) {
+        if (state.value.isFormValid) {
             updateState { it.copy(showOrderDetailsBottomSheet = true) }
         } else {
             emitEffect(
@@ -110,6 +110,11 @@ class BookingViewModel(
 
     override fun onGetCurrentLocationClick() {
         updateState { it.copy(showLocationDialog = true) }
+    }
+
+    override fun onUseCurrentLocationClicked() {
+        updateState { it.copy(showLocationDialog = false) }
+        emitEffect(BookingUiEffect.RequestLocation)
     }
 
     override fun onDismissLocationDialog() {
@@ -126,11 +131,13 @@ class BookingViewModel(
             execute = {
                 val currentState = state.value
                 bookingUseCase(
-                    serviceId = serviceId,
+                    serviceCategory = serviceCategory,
                     shortTitle = currentState.shortTitle,
                     detailedDescription = currentState.detailedDescription,
                     problemPhotos = currentState.problemPhotos,
                     location = currentState.location,
+                    latitude = currentState.latitude,
+                    longitude = currentState.longitude,
                     floor = currentState.floor.ifBlank { null },
                     apartmentNo = currentState.apartmentNo.ifBlank { null },
                     additionalNotes = currentState.additionalNotes.ifBlank { null }
@@ -169,19 +176,13 @@ class BookingViewModel(
     }
 
     override fun onLocationSelected(location: String, latitude: Double?, longitude: Double?) {
-        val isInvalidString = location == "Detecting location..." || 
-                             location.contains("unavailable", ignoreCase = true) || 
-                             location.contains("disabled", ignoreCase = true) ||
-                             location.contains("Error", ignoreCase = true)
-
         updateState {
             it.copy(
                 location = location,
                 latitude = latitude,
                 longitude = longitude,
-                isLocationValid = location.isNotBlank() && !isInvalidString
+                isLocationValid = location.isNotBlank()
             )
         }
-        validateForm()
     }
 }

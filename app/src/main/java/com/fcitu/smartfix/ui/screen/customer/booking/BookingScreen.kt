@@ -15,32 +15,30 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fcitu.smartfix.R
 import com.fcitu.smartfix.ui.designSystem.components.bottomSheet.BottomSheet
-import com.fcitu.smartfix.ui.designSystem.components.button.OutlinedButton
 import com.fcitu.smartfix.ui.designSystem.components.button.PrimaryButton
 import com.fcitu.smartfix.ui.designSystem.components.button.TextButton
 import com.fcitu.smartfix.ui.designSystem.components.dialog.BasicDialog
 import com.fcitu.smartfix.ui.designSystem.components.scaffold.Scaffold
-import com.fcitu.smartfix.ui.designSystem.components.snackBar.AnimatedSnackBarHost
 import com.fcitu.smartfix.ui.designSystem.components.snackBar.LocalSnackBarHostController
 import com.fcitu.smartfix.ui.designSystem.components.snackBar.SnackBarData
-import com.fcitu.smartfix.ui.designSystem.components.snackBar.SnackBarHostController
 import com.fcitu.smartfix.ui.designSystem.components.text.Text
 import com.fcitu.smartfix.ui.designSystem.theme.Cairo
+import com.fcitu.smartfix.ui.designSystem.theme.PrimaryOrange
 import com.fcitu.smartfix.ui.screen.customer.booking.components.AdditionalNotesSection
 import com.fcitu.smartfix.ui.screen.customer.booking.components.BookingTopBar
 import com.fcitu.smartfix.ui.screen.customer.booking.components.FloorAndApartmentSection
@@ -54,10 +52,9 @@ import com.fcitu.smartfix.ui.utils.LocationUtils
 import kotlinx.coroutines.flow.SharedFlow
 import org.koin.compose.viewmodel.koinViewModel
 
-
 @Composable
 fun BookingScreen(
-    serviceId: String,
+    serviceCategory: String,
     onNavigateBack: () -> Unit,
     onNavigateToMap: () -> Unit,
     onProblemSubmitted: () -> Unit,
@@ -67,11 +64,9 @@ fun BookingScreen(
     longitude: Double? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val effects = viewModel.effect
-    val snackBarHostController = remember { SnackBarHostController() }
 
-    LaunchedEffect(serviceId) {
-        viewModel.setServiceId(serviceId)
+    LaunchedEffect(serviceCategory) {
+        viewModel.setServiceCategory(serviceCategory)
     }
 
     LaunchedEffect(selectedLocation, latitude, longitude) {
@@ -80,22 +75,18 @@ fun BookingScreen(
         }
     }
 
-    CompositionLocalProvider(LocalSnackBarHostController provides snackBarHostController) {
-        EffectsHandler(
-            effects = effects,
-            onProblemSubmitted = onProblemSubmitted,
-            onNavigateToMap = onNavigateToMap,
-            viewModel = viewModel
-        )
+    BookingEffectsHandler(
+        effects = viewModel.effect,
+        onProblemSubmitted = onProblemSubmitted,
+        onNavigateToMap = onNavigateToMap,
+        viewModel = viewModel
+    )
 
-        BookingScreenContent(
-            uiState = state,
-            interactionListener = viewModel,
-            onNavigateBack = onNavigateBack,
-            snackBarHostController = snackBarHostController,
-            onUseCurrentLocation = { viewModel.emitEffect(BookingUiEffect.RequestLocation) }
-        )
-    }
+    BookingScreenContent(
+        uiState = state,
+        interactionListener = viewModel,
+        onNavigateBack = onNavigateBack
+    )
 }
 
 @Composable
@@ -103,16 +94,12 @@ private fun BookingScreenContent(
     uiState: BookingUiState,
     interactionListener: BookingInteractionListener,
     onNavigateBack: () -> Unit,
-    snackBarHostController: SnackBarHostController,
-    onUseCurrentLocation: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
+        modifier = Modifier.fillMaxSize(),
         topBar = {
             BookingTopBar(onNavigateBack = onNavigateBack)
-        },
-        snakeBar = {
-            AnimatedSnackBarHost(snackBarHostController)
         },
         overlays = {
             dialog(isVisible = uiState.showDeletePhotoDialog) { isVisible ->
@@ -128,14 +115,14 @@ private fun BookingScreenContent(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             PrimaryButton(
-                                text = "Confirm",
+                                text = stringResource(R.string.booking_confirm_action),
                                 onClick = interactionListener::onConfirmDeletePhoto,
-                                containerColor = Color(0xFFFF5500),
+                                containerColor = PrimaryOrange,
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             TextButton(
-                                text = "Cancel",
+                                text = stringResource(R.string.booking_cancel_action),
                                 onClick = interactionListener::onDismissDeletePhoto,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -149,7 +136,7 @@ private fun BookingScreenContent(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "Delete Photo",
+                            text = stringResource(R.string.booking_delete_photo_title),
                             style = TextStyle(
                                 fontFamily = Cairo,
                                 fontWeight = FontWeight.Bold,
@@ -158,7 +145,7 @@ private fun BookingScreenContent(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Are you sure you want to delete this photo?",
+                            text = stringResource(R.string.booking_delete_photo_message),
                             style = TextStyle(
                                 fontFamily = Cairo,
                                 fontSize = 14.sp,
@@ -182,19 +169,16 @@ private fun BookingScreenContent(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             PrimaryButton(
-                                text = "Use My Current Location",
-                                onClick = {
-                                    interactionListener.onDismissLocationDialog()
-                                    onUseCurrentLocation()
-                                },
-                                containerColor = Color(0xFFFF5500),
+                                text = stringResource(R.string.booking_use_current_location),
+                                onClick = interactionListener::onUseCurrentLocationClicked,
+                                containerColor = PrimaryOrange,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }
                 ) {
                     Text(
-                        text = "Choose Your Location",
+                        text = stringResource(R.string.booking_choose_location_title),
                         style = TextStyle(
                             fontFamily = Cairo,
                             fontWeight = FontWeight.Bold,
@@ -276,11 +260,13 @@ private fun BookingScreenContent(
 
             Spacer(modifier = Modifier.height(24.dp))
 
+            // Always enabled: clicking with an invalid form shows the user
+            // exactly what is missing instead of a silently disabled button.
             PrimaryButton(
-                text = "Confirm",
+                text = stringResource(R.string.booking_confirm),
                 onClick = interactionListener::onFindServiceClicked,
-                isEnabled = uiState.isFindServiceButtonEnabled,
-                containerColor = Color(0xFFFF5500),
+                isEnabled = true,
+                containerColor = PrimaryOrange,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -291,7 +277,7 @@ private fun BookingScreenContent(
 
 @SuppressLint("MissingPermission")
 @Composable
-private fun EffectsHandler(
+private fun BookingEffectsHandler(
     effects: SharedFlow<BookingUiEffect>,
     onProblemSubmitted: () -> Unit,
     onNavigateToMap: () -> Unit,
@@ -299,36 +285,24 @@ private fun EffectsHandler(
 ) {
     val context = LocalContext.current
     val snackBarHostController = LocalSnackBarHostController.current
+    val permissionRequiredMessage =
+        stringResource(R.string.booking_location_permission_required)
 
-    val locationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        if (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        ) {
-            // Permission granted, trigger location fetch
-            LocationUtils.getCurrentLocation(
-                context = context,
-                onResult = { address, lat, lng ->
-                    viewModel.onLocationSelected(address, lat, lng)
-                },
-                onError = { error ->
-                    viewModel.emitEffect(
-                        BookingUiEffect.ShowSnackBar(
-                            "Failed to get location: ${error.message}",
-                            isError = true
-                        )
+    fun fetchCurrentLocation() {
+        LocationUtils.getCurrentLocation(
+            context = context,
+            onResult = { address, lat, lng ->
+                viewModel.onLocationSelected(address, lat, lng)
+            },
+            onError = { error ->
+                viewModel.emitEffect(
+                    BookingUiEffect.ShowSnackBar(
+                        context.getString(R.string.booking_location_failed, error.message ?: ""),
+                        isError = true
                     )
-                }
-            )
-        } else {
-            viewModel.emitEffect(
-                BookingUiEffect.ShowSnackBar(
-                    "Location permission is required to get your current location.",
-                    isError = true
                 )
-            )
-        }
+            }
+        )
     }
 
     fun hasLocationPermission(): Boolean {
@@ -341,8 +315,23 @@ private fun EffectsHandler(
         ) == PackageManager.PERMISSION_GRANTED
     }
 
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        if (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        ) {
+            // Permission granted, trigger location fetch
+            fetchCurrentLocation()
+        } else {
+            viewModel.emitEffect(
+                BookingUiEffect.ShowSnackBar(permissionRequiredMessage, isError = true)
+            )
+        }
+    }
+
     val pickMultipleVisualMedia = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
+        ActivityResultContracts.PickMultipleVisualMedia(maxItems = BookingUiState.MAX_PHOTOS)
     ) { uris ->
         if (uris.isNotEmpty()) {
             viewModel.onProblemPhotoAdded(uris)
@@ -353,20 +342,7 @@ private fun EffectsHandler(
         when (effect) {
             BookingUiEffect.RequestLocation -> {
                 if (hasLocationPermission()) {
-                    LocationUtils.getCurrentLocation(
-                        context = context,
-                        onResult = { address, lat, lng ->
-                            viewModel.onLocationSelected(address, lat, lng)
-                        },
-                        onError = { error ->
-                            viewModel.emitEffect(
-                                BookingUiEffect.ShowSnackBar(
-                                    "Failed to get location: ${error.message}",
-                                    isError = true
-                                )
-                            )
-                        }
-                    )
+                    fetchCurrentLocation()
                 } else {
                     locationPermissionLauncher.launch(
                         arrayOf(
@@ -392,15 +368,9 @@ private fun EffectsHandler(
                 )
             }
 
-            is BookingUiEffect.ShowImageRemoveConfirmation -> {
-                // Now handled via state and dialog in overlays
-            }
-
             BookingUiEffect.NavigateToMap -> onNavigateToMap()
 
             BookingUiEffect.ProblemSubmittedSuccessfully -> onProblemSubmitted()
         }
     }
 }
-
-
