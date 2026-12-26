@@ -27,7 +27,7 @@ import com.fcitu.smartfix.ui.screen.shared.orderDetails.component.RatingBottomSh
 import com.fcitu.smartfix.ui.screen.shared.orderDetails.component.RatingInfo
 import com.fcitu.smartfix.ui.screen.shared.orderDetails.component.SuccessBanner
 import com.fcitu.smartfix.ui.utils.EffectHandler
-import com.fcitu.smartfix.ui.utils.format
+import com.fcitu.smartfix.ui.utils.formatAsDate
 import kotlinx.coroutines.flow.SharedFlow
 import org.koin.androidx.compose.koinViewModel
 
@@ -103,7 +103,7 @@ private fun OrderDetailsContent(
                 orderId = uiState.orderId,
                 title = uiState.title,
                 description = uiState.description,
-                createdAt = uiState.timeline.createdAt.format(),
+                createdAt = uiState.timeline.createdAt.formatAsDate(),
                 address = uiState.address.fullAddress,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
@@ -124,11 +124,11 @@ private fun OrderDetailsContent(
             )
             PhotosSection(
                 label = "Before Repair",
-                photos = uiState.repairPhotos.beforeRepairUrls
+                photos = uiState.repairPhotos.beforeRepairLocalPaths
             )
             PhotosSection(
                 label = "After Repair",
-                photos = uiState.repairPhotos.afterRepairUrls
+                photos = uiState.repairPhotos.afterRepairLocalPaths
             )
         }
     }
