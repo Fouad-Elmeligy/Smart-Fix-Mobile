@@ -8,6 +8,7 @@ import com.fcitu.smartfix.domain.repository.OrderRepository
 import com.fcitu.smartfix.domain.repository.ReviewRepository
 import com.fcitu.smartfix.ui.navigation.Route
 import com.fcitu.smartfix.ui.shared.BaseViewModel
+import kotlinx.coroutines.flow.first
 
 class OrderDetailsViewModel(
     private val orderRepository: OrderRepository,
@@ -54,8 +55,10 @@ class OrderDetailsViewModel(
     private suspend fun onSubmitRating(rating: Int, fullComment: String) {
         reviewRepository.submitReview(
             orderId = state.value.orderId,
+            technicianId = state.value.technicianId,
             rating = rating,
-            comment = fullComment
+            comment = fullComment,
+            imagesLocalPaths = emptyList()
         )
     }
 
@@ -112,7 +115,7 @@ class OrderDetailsViewModel(
                 title = order.details.title,
                 description = order.details.description,
                 address = order.details.address,
-                problemPhotoUrls = order.details.problemPhotoUrls,
+                problemPhotoUrls = order.details.problemPhotoLocalPaths,
                 timeline = order.timeline,
                 repairPhotos = order.repairPhotos,
             )
@@ -127,7 +130,7 @@ class OrderDetailsViewModel(
     }
 
     private suspend fun onGetExistingReview(orderId: String): Review? {
-        return reviewRepository.getReviewByBookingId(orderId)
+        return reviewRepository.observeByOrder(orderId).first().firstOrNull()
     }
 
     private suspend fun onGetExistingReviewSuccess(review: Review?) {
