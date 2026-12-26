@@ -12,6 +12,7 @@
 
     <!-- Booking -->
     <string name="booking_top_bar_title">Problem Description</string>
+    <string name="booking_back_content_description">Back</string>
     <string name="booking_header_title">Describe Problem</string>
     <string name="booking_header_subtitle">Enter problem details to enable us to estimate cost and select the right technician</string>
     <string name="booking_short_title_label">Short Title</string>
