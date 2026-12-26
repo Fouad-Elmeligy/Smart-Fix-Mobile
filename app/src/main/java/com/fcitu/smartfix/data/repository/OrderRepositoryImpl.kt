@@ -136,13 +136,33 @@ class OrderRepositoryImpl(
     override suspend fun create(order: Order): String {
         val dto = order.toDto()
         val ref = ordersCollection.document()  // auto ID
-        val dtoWithId = dto.copy(id = ref.id)
-        ref.set(dtoWithId).await()
+        // created_at drives all in-memory sorting (no composite index needed),
+        // so it must never be 0 on a freshly created order.
+        val dtoWithTimestamps =
+            if (dto.timeline.createdAt == 0L) {
+                dto.copy(timeline = dto.timeline.copy(createdAt = System.currentTimeMillis()))
+            } else {
+                dto
+            }
+        val dtoWithId = dtoWithTimestamps.copy(id = ref.id)
+        try {
+            ref.set(dtoWithId).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
+        }
         return ref.id
     }
 
     override suspend fun getById(id: String): Order? {
-        val snap = ordersCollection.document(id).get().await()
+        val snap = try {
+            ordersCollection.document(id).get().await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
+        }
         if (!snap.exists()) return null
         val dto = snap.toObject<OrderDto>() ?: return null
         return dto.toEntity()

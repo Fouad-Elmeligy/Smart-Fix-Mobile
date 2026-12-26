@@ -4,7 +4,7 @@ package com.fcitu.smartfix.domain.exception
 open class SmartFixException(message: String) : Exception(message)
 
 class NoNetworkException : SmartFixException("No Internet Connection")
-class InvalidRequestException() : SmartFixException("Invalid request")
+class InvalidRequestException(message: String = "Invalid request") : SmartFixException(message)
 class UnknownException : SmartFixException("Unknown Exception")
 
 open class AuthenticationException(message: String) : SmartFixException(message)
