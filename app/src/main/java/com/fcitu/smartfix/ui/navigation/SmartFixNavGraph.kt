@@ -33,7 +33,6 @@ import com.fcitu.smartfix.ui.designSystem.components.snackBar.AnimatedSnackBarHo
 import com.fcitu.smartfix.ui.designSystem.components.snackBar.LocalSnackBarHostController
 import com.fcitu.smartfix.ui.designSystem.components.snackBar.SnackBarHostController
 import com.fcitu.smartfix.ui.designSystem.components.text.Text
-import com.fcitu.smartfix.ui.screen.customer.booking.BookingScreen
 import com.fcitu.smartfix.ui.screen.customer.home.HomeScreen
 import com.fcitu.smartfix.ui.screen.customer.myorders.MyOrdersScreen
 import com.fcitu.smartfix.ui.screen.customer.profile.CustomerProfileScreen
@@ -62,19 +61,19 @@ fun SmartFixNavGraph() {
     val currentDestination = navBackStackEntry?.destination
     val snackBarHostController = remember { SnackBarHostController() }
 
-    // ── Bottom bar visibility ──────────────────────────
+    // ── Bottom bar visibility ──────────────
     val bottomBarRoutes = getBottomBarRoutes()
 
     val showBottomBar = bottomBarRoutes.any { route ->
         currentDestination?.hasRoute(route::class) == true
     }
 
-    // ── Selected tab index ─────────────────────────────
+    // ── Selected tab index ─────────────
     val isCustomerGraph = isCustomerGraph(currentDestination)
 
     val selectedIndex = getSelectedIndex(currentDestination)
 
-    // ── Bottom nav tab routes per graph ───────────────
+    // ── Bottom nav tab routes per graph ───────────
     val customerTabRoutes = getCustomerTabRoutes()
 
     val technicianTabRoutes = getTechnicianTabRoutes()
@@ -104,7 +103,7 @@ fun SmartFixNavGraph() {
             ) {
 
                 // TODO: the current graph is just a placeholder to setup navigation structure, remove it later when real screens are implemented
-                // ── Auth ───────────────────────────────────
+                // ── Auth ───────────────────────
                 composable<Route.Splash> {
                     SplashScreen(
                         onNavigateToLogin = {
@@ -165,7 +164,7 @@ fun SmartFixNavGraph() {
                     }
                 }
                 // TODO: the current graph is just a placeholder to setup navigation structure, remove it later when real screens are implemented
-                // ── Customer Graph ─────────────────────────
+                // ── Customer Graph ─────────────
                 navigation<Route.CustomerGraph>(
                     startDestination = Route.CustomerHome
                 ) {
@@ -185,7 +184,7 @@ fun SmartFixNavGraph() {
                         val lng = backStackEntry.savedStateHandle.get<Double>("selected_lng")
 
                         BookingScreen(
-                            serviceId = route.serviceId,
+                            serviceCategory = route.serviceCategory,
                             selectedLocation = address,
                             latitude = lat,
                             longitude = lng,
@@ -253,7 +252,7 @@ fun SmartFixNavGraph() {
                     }
                 }
 
-                // ── Technician Graph ───────────────────────
+                // ── Technician Graph ───────────────
                 navigation<Route.TechnicianGraph>(
                     startDestination = Route.TechnicianHome
                 ) {
@@ -383,7 +382,7 @@ private fun getCustomerTabRoutes(): List<Route> = listOf(
     Route.CustomerProfile,
 )
 
-// ── Extension: tab navigation ──────────────────────────
+// ── Extension: tab navigation ──────────────
 private fun NavHostController.navigateToTab(route: Route) {
     navigate(route) {
         popUpTo(graph.findStartDestination().id) {
