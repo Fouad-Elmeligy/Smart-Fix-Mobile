@@ -15,10 +15,13 @@ class EmailNotVerifiedException : AuthenticationException("email is not verified
 class WeakPasswordException(reason: String? = null) :
     AuthenticationException(reason ?: "password is too weak")
 class TooManyRequestsException : AuthenticationException("too many requests, try again later")
+class SessionExpiredException : AuthenticationException("session expired, please sign in again")
 class ProfileNotFoundException : AuthenticationException("user profile not found in Firestore")
 class UnauthorizedException(message: String = "Incorrect email or password") : AuthenticationException(message)
 class NotFoundException(message: String = "No account found") : SmartFixException(message)
 class BadRequestException(message: String = "Invalid request body") : SmartFixException(message)
+class PermissionDeniedException : SmartFixException("you don't have permission to do this")
+class ServiceUnavailableException : SmartFixException("service is unavailable, please try again later")
 class InvalidCountryCodeException(countryCode: String) :
     AuthenticationException("country code: $countryCode is not valid or not supported yet")
 class InvalidEmailException(

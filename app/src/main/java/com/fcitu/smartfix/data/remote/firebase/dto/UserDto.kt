@@ -8,6 +8,7 @@ data class UserDto(
     @PropertyName("phone_number") val phoneNumber: String = "",
     @PropertyName("first_name") val firstName: String = "",
     @PropertyName("last_name") val lastName: String = "",
+    @PropertyName("username") val username: String = "",
     @PropertyName("birth_of_date") val birthOfDate: String = "",
     @PropertyName("national_id") val nationalId: String = "",
     @PropertyName("email") val email: String = "",

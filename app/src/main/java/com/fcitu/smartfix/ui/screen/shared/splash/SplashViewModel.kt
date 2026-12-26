@@ -6,6 +6,7 @@ import com.fcitu.smartfix.domain.repository.AuthRepository
 import com.fcitu.smartfix.domain.repository.AuthState
 import com.fcitu.smartfix.domain.repository.IdentityRepository
 import com.fcitu.smartfix.ui.shared.BaseViewModel
+import com.fcitu.smartfix.ui.shared.toUiMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -47,10 +48,12 @@ class SplashViewModel(
             it.copy(
                 isLoading = false,
                 showConnectionError = true,
+                // Network failures get the retry screen's default message;
+                // every other mapped Firebase exception gets its own wording.
                 errorMessage = if (throwable is NoNetworkException || throwable is SplashRetryException) {
                     null
                 } else {
-                    GENERIC_ERROR_MESSAGE
+                    throwable.toUiMessage()
                 }
             )
         }
@@ -125,6 +128,5 @@ class SplashViewModel(
         const val SPLASH_DURATION_MS = 1500L
         const val NO_MINIMUM_DURATION = 0L
         const val SPLASH_TIMEOUT_MS = 8_000L
-        const val GENERIC_ERROR_MESSAGE = "Something went wrong. Please try again"
     }
 }

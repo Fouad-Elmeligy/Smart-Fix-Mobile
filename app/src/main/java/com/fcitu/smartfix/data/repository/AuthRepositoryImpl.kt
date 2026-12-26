@@ -1,37 +1,30 @@
 package com.fcitu.smartfix.data.repository
 
+import com.fcitu.smartfix.data.remote.firebase.dto.AddressDto
+import com.fcitu.smartfix.data.remote.firebase.dto.TechnicianDto
 import com.fcitu.smartfix.data.remote.firebase.dto.UserDto
+import com.fcitu.smartfix.data.remote.firebase.mapper.mapFirebaseException
 import com.fcitu.smartfix.data.remote.mapper.toEntity
 import com.fcitu.smartfix.domain.entity.User
-import com.fcitu.smartfix.domain.exception.EmailAlreadyInUseException
 import com.fcitu.smartfix.domain.exception.NoNetworkException
+import com.fcitu.smartfix.domain.exception.PermissionDeniedException
 import com.fcitu.smartfix.domain.exception.ProfileNotFoundException
+import com.fcitu.smartfix.domain.exception.ServiceUnavailableException
 import com.fcitu.smartfix.domain.exception.SmartFixException
-import com.fcitu.smartfix.domain.exception.TooManyRequestsException
 import com.fcitu.smartfix.domain.exception.UnauthorizedException
-import com.fcitu.smartfix.domain.exception.UserDisabledException
-import com.fcitu.smartfix.domain.exception.UserNotRegisteredException
-import com.fcitu.smartfix.domain.exception.WeakPasswordException
+import com.fcitu.smartfix.domain.model.ServiceCategory
 import com.fcitu.smartfix.domain.model.UserRole
 import com.fcitu.smartfix.domain.repository.AuthRepository
 import com.fcitu.smartfix.domain.repository.AuthState
 import com.fcitu.smartfix.domain.repository.IdentityRepository
-import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
-import com.google.firebase.auth.FirebaseAuthInvalidUserException
-import com.google.firebase.auth.FirebaseAuthTooManyRequestsException
-import com.google.firebase.auth.FirebaseAuthUserCollisionException
-import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.toObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
-import java.io.IOException
 
 class AuthRepositoryImpl(
     private val auth: FirebaseAuth,
@@ -45,17 +38,10 @@ class AuthRepositoryImpl(
     ): User {
         val authResult = try {
             auth.signInWithEmailAndPassword(email, password).await()
-        } catch (e: FirebaseAuthInvalidUserException) {
-            if (e.errorCode == ERROR_USER_DISABLED) throw UserDisabledException()
-            throw UserNotRegisteredException()
-        } catch (e: FirebaseAuthInvalidCredentialsException) {
-            throw UnauthorizedException()
-        } catch (e: FirebaseAuthTooManyRequestsException) {
-            throw TooManyRequestsException()
-        } catch (e: FirebaseNetworkException) {
-            throw NoNetworkException()
-        } catch (e: IOException) {
-            throw NoNetworkException()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
         }
 
         val firebaseUser = authResult.user
@@ -66,66 +52,83 @@ class AuthRepositoryImpl(
         return user
     }
 
-    override suspend fun register(
+    override suspend fun registerCustomer(
         firstName: String,
         lastName: String,
+        username: String,
         email: String,
         password: String,
         phone: String,
-        role: UserRole
+        birthday: String,
+        nationalId: String,
+        location: String?,
     ): User {
-        val authResult = try {
-            auth.createUserWithEmailAndPassword(email, password).await()
-        } catch (e: FirebaseAuthWeakPasswordException) {
-            throw WeakPasswordException(e.reason)
-        } catch (e: FirebaseAuthUserCollisionException) {
-            throw EmailAlreadyInUseException()
-        } catch (e: FirebaseAuthTooManyRequestsException) {
-            throw TooManyRequestsException()
-        } catch (e: FirebaseNetworkException) {
-            throw NoNetworkException()
-        } catch (e: IOException) {
-            throw NoNetworkException()
-        }
+        val uid = createAuthAccount(email, password)
+        val userDto = buildUserDto(
+            uid = uid,
+            firstName = firstName,
+            lastName = lastName,
+            username = username,
+            phone = phone,
+            email = email,
+            birthday = birthday,
+            nationalId = nationalId,
+            location = location,
+            role = UserRole.CUSTOMER,
+        )
+        // Customer profile lives only in the `users` collection.
+        return persistProfile(uid, userDto, technicianDto = null)
+    }
 
-        val uid = authResult.user?.uid
-            ?: throw UnauthorizedException("Auth returned null user")
-
+    override suspend fun registerTechnician(
+        firstName: String,
+        lastName: String,
+        username: String,
+        email: String,
+        password: String,
+        phone: String,
+        birthday: String,
+        nationalId: String,
+        location: String?,
+        serviceCategory: ServiceCategory,
+        yearsOfExperience: Int,
+        overview: String,
+    ): User {
+        val uid = createAuthAccount(email, password)
         val now = System.currentTimeMillis()
-        val userDto = UserDto(
+        val userDto = buildUserDto(
+            uid = uid,
+            firstName = firstName,
+            lastName = lastName,
+            username = username,
+            phone = phone,
+            email = email,
+            birthday = birthday,
+            nationalId = nationalId,
+            location = location,
+            role = UserRole.TECHNICIAN,
+        )
+        val technicianDto = TechnicianDto(
             id = uid,
             phoneNumber = phone,
             firstName = firstName,
             lastName = lastName,
+            username = username,
+            birthOfDate = birthday,
+            nationalId = nationalId,
             email = email,
-            role = role.name,
+            address = AddressDto(fullAddress = location ?: ""),
+            serviceCategory = serviceCategory.name,
+            isAvailable = false,
+            isOnJob = false,
+            yearsOfExperience = yearsOfExperience,
+            bio = overview,
             createdAt = now,
-            updatedAt = now
+            updatedAt = now,
         )
-
-        try {
-            val batch = firestore.batch()
-            batch.set(firestore.collection("users").document(uid), userDto)
-            if (role == UserRole.TECHNICIAN) {
-                batch.set(
-                    firestore.collection("technicians").document(uid),
-                    buildTechnicianDocument(uid, firstName, lastName, phone, email)
-                )
-            }
-            batch.commit().await()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: FirebaseFirestoreException) {
-            deleteJustCreatedAuthUser()
-            throw mapFirestoreException(e)
-        } catch (e: IOException) {
-            deleteJustCreatedAuthUser()
-            throw NoNetworkException()
-        }
-
-        val user = userDto.copy(id = uid).toEntity()
-        saveSessionLocally(user)
-        return user
+        // The base profile lives in `users` and the technician-specific data
+        // lives in `technicians`; both documents are written atomically.
+        return persistProfile(uid, userDto, technicianDto)
     }
 
     override suspend fun logout() {
@@ -136,15 +139,10 @@ class AuthRepositoryImpl(
     override suspend fun resetPassword(email: String) {
         try {
             auth.sendPasswordResetEmail(email).await()
-        } catch (e: FirebaseAuthInvalidUserException) {
-            if (e.errorCode == ERROR_USER_DISABLED) throw UserDisabledException()
-            throw UserNotRegisteredException()
-        } catch (e: FirebaseAuthTooManyRequestsException) {
-            throw TooManyRequestsException()
-        } catch (e: FirebaseNetworkException) {
-            throw NoNetworkException()
-        } catch (e: IOException) {
-            throw NoNetworkException()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
         }
     }
 
@@ -153,12 +151,10 @@ class AuthRepositoryImpl(
             ?: throw UnauthorizedException("No signed-in user to verify")
         try {
             user.sendEmailVerification().await()
-        } catch (e: FirebaseAuthTooManyRequestsException) {
-            throw TooManyRequestsException()
-        } catch (e: FirebaseNetworkException) {
-            throw NoNetworkException()
-        } catch (e: IOException) {
-            throw NoNetworkException()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
         }
     }
 
@@ -171,10 +167,10 @@ class AuthRepositoryImpl(
             ?: throw UnauthorizedException("No signed-in user to reload")
         try {
             user.reload().await()
-        } catch (e: FirebaseNetworkException) {
-            throw NoNetworkException()
-        } catch (e: IOException) {
-            throw NoNetworkException()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
         }
     }
 
@@ -200,20 +196,73 @@ class AuthRepositoryImpl(
             throw e
         } catch (e: NoNetworkException) {
             throw e
+        } catch (e: ServiceUnavailableException) {
+            throw e
+        } catch (e: PermissionDeniedException) {
+            // Firestore rules denied the read: the profile may still exist, so
+            // the caller must surface an error instead of treating this as
+            // "no profile" and logging the user out of a valid session.
+            throw e
         } catch (e: UnauthorizedException) {
             throw e
         } catch (e: Exception) {
+            // Profile genuinely missing (e.g. the account was deleted):
+            // signal "no user" so the caller can end the stale session.
             null
         }
+    }
+
+    // Helpers ──────────────────────────────────────────────────────────────────
+
+    private suspend fun createAuthAccount(email: String, password: String): String {
+        val authResult = try {
+            auth.createUserWithEmailAndPassword(email, password).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
+        }
+        return authResult.user?.uid
+            ?: throw UnauthorizedException("Auth returned null user")
+    }
+
+    /**
+     * Writes the profile document(s) in a single atomic batch. If the batch
+     * fails, Firestore writes nothing at all and the just-created Auth
+     * account is deleted, so a failed registration can never leave an orphan
+     * account without a profile.
+     */
+    private suspend fun persistProfile(
+        uid: String,
+        userDto: UserDto,
+        technicianDto: TechnicianDto?,
+    ): User {
+        try {
+            val batch = firestore.batch()
+            batch.set(firestore.collection("users").document(uid), userDto)
+            technicianDto?.let {
+                batch.set(firestore.collection("technicians").document(uid), it)
+            }
+            batch.commit().await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            deleteJustCreatedAuthUser()
+            throw mapFirebaseException(e)
+        }
+
+        val user = userDto.copy(id = uid).toEntity()
+        saveSessionLocally(user)
+        return user
     }
 
     private suspend fun fetchUserFromFirestore(uid: String): User {
         val doc = try {
             firestore.collection("users").document(uid).get().await()
-        } catch (e: FirebaseFirestoreException) {
-            throw mapFirestoreException(e)
-        } catch (e: IOException) {
-            throw NoNetworkException()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
         }
         if (!doc.exists()) {
             throw ProfileNotFoundException()
@@ -222,18 +271,6 @@ class AuthRepositoryImpl(
             ?: throw SmartFixException("Cannot parse user profile")
         return userDto.copy(id = uid).toEntity()
     }
-
-    private fun mapFirestoreException(e: FirebaseFirestoreException): Exception =
-        when (e.code) {
-            FirebaseFirestoreException.Code.UNAVAILABLE,
-            FirebaseFirestoreException.Code.DEADLINE_EXCEEDED,
-            FirebaseFirestoreException.Code.CANCELLED -> NoNetworkException()
-
-            FirebaseFirestoreException.Code.PERMISSION_DENIED ->
-                UnauthorizedException("You don't have permission to access your profile")
-
-            else -> SmartFixException("Firestore error: ${e.code}")
-        }
 
     private suspend fun saveSessionLocally(user: User) {
         identityRepository.saveSession(
@@ -256,25 +293,32 @@ class AuthRepositoryImpl(
         }
     }
 
-    private fun buildTechnicianDocument(
-        uid: String, firstName: String, lastName: String, phone: String, email: String,
-    ): Map<String, Any> = mapOf(
-        "userId" to uid,
-        "serviceCategory" to "ELECTRICITY",
-        "isAvailable" to false,
-        "isOnJob" to false,
-        "yearsOfExperience" to 0,
-        "bio" to "",
-        "rating" to 0.0,
-        "reviewCount" to 0,
-        "completedJobs" to 0,
-        "firstName" to firstName,
-        "lastName" to lastName,
-        "phone" to phone,
-        "email" to email,
-    )
-
-    private companion object {
-        const val ERROR_USER_DISABLED = "ERROR_USER_DISABLED"
+    private fun buildUserDto(
+        uid: String,
+        firstName: String,
+        lastName: String,
+        username: String,
+        phone: String,
+        email: String,
+        birthday: String,
+        nationalId: String,
+        location: String?,
+        role: UserRole,
+    ): UserDto {
+        val now = System.currentTimeMillis()
+        return UserDto(
+            id = uid,
+            phoneNumber = phone,
+            firstName = firstName,
+            lastName = lastName,
+            username = username,
+            birthOfDate = birthday,
+            nationalId = nationalId,
+            email = email,
+            role = role.name,
+            address = AddressDto(fullAddress = location ?: ""),
+            createdAt = now,
+            updatedAt = now
+        )
     }
 }

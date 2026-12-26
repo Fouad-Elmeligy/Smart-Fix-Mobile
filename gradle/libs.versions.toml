@@ -56,10 +56,10 @@ room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 # ── Firebase ───────────────────────────────────────────
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
-firebase-firestore = { group = "com.google.firebase", name = "firebase-firestore" }
-firebase-auth = { group = "com.google.firebase", name = "firebase-auth" }
-firebase-realtime-database = { group = "com.google.firebase", name = "firebase-database" }
-firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
+firebase-firestore = { group = "com.google.firebase", name = "firebase-firestore" }   # no -ktx suffix
+firebase-auth = { group = "com.google.firebase", name = "firebase-auth" }           # no -ktx suffix
+firebase-realtime-database = { group = "com.google.firebase", name = "firebase-database" } # for real-time tracking
+firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }     # for FCM notifications
 firebase-appcheck    = { group = "com.google.firebase", name = "firebase-appcheck-playintegrity" }
 firebase-config = { group = "com.google.firebase", name = "firebase-config" }
 play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "playServicesLocation" }

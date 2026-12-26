@@ -33,6 +33,7 @@ fun User.toDto(): UserDto {
         phoneNumber = phoneNumber,
         firstName = firstName,
         lastName = lastName,
+        username = username,
         birthOfDate = birthOfDate,
         nationalId = nationalId,
         email = email,
