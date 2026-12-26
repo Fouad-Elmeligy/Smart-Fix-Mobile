@@ -154,7 +154,10 @@ class TechHomeViewModel(
                     )
                 }
             },
-            execute = { technicianRepository.toggleAvailability(isAvailable) },
+            execute = {
+                technicianRepository.updateAvailability(isAvailable)
+                isAvailable
+            },
             onSuccess = { newStatus ->
                 updateState { it.copy(isAvailable = newStatus, isTogglingAvailability = false) }
                 if (newStatus) startObservingOrders() else stopObservingOrders()
@@ -317,7 +320,7 @@ class TechHomeViewModel(
         updateState { it.copy(selectedOrderForSheet = null, isOrderDetailsVisible = false) }
     }
 
-    // ─── Navigation & Misc ───────────────────────────────────────────────────
+    // ─── Navigation & Misc ───────────────────────────────────────────────
 
     override fun onNotificationClicked() = requireNetwork {
         emitEffect(TechHomeUiEffect.NavigateToNotifications)
