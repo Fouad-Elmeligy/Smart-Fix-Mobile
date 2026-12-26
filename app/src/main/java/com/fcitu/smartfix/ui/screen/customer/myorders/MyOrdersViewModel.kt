@@ -117,7 +117,8 @@ class MyOrdersViewModel(
             orders.map { order ->
                 async {
                     try {
-                        val tech = technicianRepository.getTechnicianDetails(order.technician.id)
+                        val tech = technicianRepository.getById(order.technician.id)
+                            ?: return@async null
                         order.id to tech
                     } catch (e: Exception) {
                         null

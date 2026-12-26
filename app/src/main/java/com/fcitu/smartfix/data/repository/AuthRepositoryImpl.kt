@@ -321,7 +321,7 @@ class AuthRepositoryImpl(
 
     private suspend fun deleteJustCreatedAuthUser() {
         try {
-            auth.currentUser?.delete().await()
+            auth.currentUser?.delete()?.await()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
