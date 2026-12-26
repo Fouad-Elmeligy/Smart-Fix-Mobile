@@ -80,11 +80,11 @@ fun ScaffoldScope.orderDetailsSheet(
                         )
                     )
 
-                    if (order.details.problemPhotoUrls.isNotEmpty()) {
+                    if (order.details.problemPhotoLocalPaths.isNotEmpty()) {
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            items(order.details.problemPhotoUrls) { imageUrl ->
+                            items(order.details.problemPhotoLocalPaths) { imageUrl ->
                                 AsyncImage(
                                     model = imageUrl,
                                     contentDescription = "Problem photo",
@@ -201,4 +201,3 @@ fun ScaffoldScope.orderDetailsSheet(
         )
     }
 }
-
