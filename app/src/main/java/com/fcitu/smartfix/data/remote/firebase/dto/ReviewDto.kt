@@ -3,16 +3,16 @@ package com.fcitu.smartfix.data.remote.firebase.dto
 import com.google.firebase.firestore.PropertyName
 
 data class ReviewDto(
-    @PropertyName("id") val id: String = "",
-    @PropertyName("reviewer_name") val reviewerName: String = "",
-    @PropertyName("rating") val rating: Int = 0,
-    @PropertyName("comment") val comment: String = "",
-    @PropertyName("order_id") val orderId: String = "",
-    @PropertyName("customer_id") val customerId: String = "",
-    @PropertyName("technician_id") val technicianId: String = "",
-    @PropertyName("customer_avatar_local_path") val customerAvatarLocalPath: String? = null,
-    @PropertyName("customer_phone") val customerPhone: String = "",
-    @PropertyName("images_local_paths") val imagesLocalPaths: List<String> = emptyList(),
-    @PropertyName("created_at") val createdAt: Long = 0,
-    @PropertyName("updated_at") val updatedAt: Long = 0
+    @field:PropertyName("id") val id: String = "",
+    @field:PropertyName("reviewer_name") val reviewerName: String = "",
+    @field:PropertyName("rating") val rating: Int = 0,
+    @field:PropertyName("comment") val comment: String = "",
+    @field:PropertyName("order_id") val orderId: String = "",
+    @field:PropertyName("customer_id") val customerId: String = "",
+    @field:PropertyName("technician_id") val technicianId: String = "",
+    @field:PropertyName("customer_avatar_local_path") val customerAvatarLocalPath: String? = null,
+    @field:PropertyName("customer_phone") val customerPhone: String = "",
+    @field:PropertyName("images_local_paths") val imagesLocalPaths: List<String> = emptyList(),
+    @field:PropertyName("created_at") val createdAt: Long = 0,
+    @field:PropertyName("updated_at") val updatedAt: Long = 0
 )

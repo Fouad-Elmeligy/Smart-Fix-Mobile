@@ -61,10 +61,10 @@ fun toSnapshot(dto: UserDto): UserSnapshotDto {
 
 // ===== Snapshot DTO (for denormalization in Order/Review documents) =====
 data class UserSnapshotDto(
-    @PropertyName("id") val id: String = "",
-    @PropertyName("first_name") val firstName: String = "",
-    @PropertyName("last_name") val lastName: String = "",
-    @PropertyName("username") val username: String = "",
-    @PropertyName("phone") val phone: String = "",
-    @PropertyName("profile_photo_local_path") val profilePhotoLocalPath: String? = null
+    @field:PropertyName("id") val id: String = "",
+    @field:PropertyName("first_name") val firstName: String = "",
+    @field:PropertyName("last_name") val lastName: String = "",
+    @field:PropertyName("username") val username: String = "",
+    @field:PropertyName("phone") val phone: String = "",
+    @field:PropertyName("profile_photo_local_path") val profilePhotoLocalPath: String? = null
 )
