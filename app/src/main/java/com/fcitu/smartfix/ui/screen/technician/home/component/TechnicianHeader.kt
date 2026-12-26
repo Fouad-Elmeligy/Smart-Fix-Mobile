@@ -84,7 +84,7 @@ fun TechnicianHeader(
 
         // Profile Photo with online indicator
             ProfilePhoto(
-                imageUrl = technician.user.profilePhotoUrl,
+                imageUrl = technician.user.profilePhotoLocalPath,
                 imageSize = 72.dp,
                 borderWidth = 3.dp,
             )
