@@ -45,7 +45,9 @@ class TechnicianProfileViewModel(
     private fun getTechnicianProfile(id: String) {
         tryToExecute(
             onStart = { updateState { it.copy(isLoading = true) } },
-            execute = { technicianRepository.getTechnicianDetails(id) },
+            execute = {
+                technicianRepository.getById(id) ?: throw Exception("Technician profile not found")
+            },
             onSuccess = ::onGetProfileSuccess,
             onError = ::onGetProfileError
         )
@@ -62,8 +64,8 @@ class TechnicianProfileViewModel(
                 reviewCount = technician.reviewCount.toString(),
                 experience = "${technician.yearsOfExperience} Years",
                 bio = technician.bio,
-                reviews = technician.reviews.toUiState(),
-                profilePhotoUrl = technician.user.profilePhotoUrl,
+                reviews = emptyList(), // TODO: fetch real reviews from ReviewRepository (reviews feature)
+                profilePhotoUrl = technician.user.profilePhotoLocalPath ?: "",
                 isOnline = technician.isAvailable
             )
         }
