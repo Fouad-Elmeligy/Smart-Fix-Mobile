@@ -8,7 +8,7 @@ sealed interface HomeUiEffect {
     ) : HomeUiEffect
 
     data class NavigateToTrackingOrder(val orderId: String) : HomeUiEffect
-    data class NavigateToAllActiveOrders(val orders: List<Order>) : HomeUiEffect
+    data object NavigateToAllActiveOrders : HomeUiEffect
 
     data object NavigateToNotifications : HomeUiEffect
 

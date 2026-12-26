@@ -1,14 +1,12 @@
 package com.fcitu.smartfix.ui.screen.customer.home
 
-import com.fcitu.smartfix.R
 import com.fcitu.smartfix.domain.entity.Order
-import com.fcitu.smartfix.domain.entity.ServiceItem
 import com.fcitu.smartfix.domain.entity.User
-import com.fcitu.smartfix.domain.model.ServiceCategory
 import com.fcitu.smartfix.domain.repository.CustomerRepository
 import com.fcitu.smartfix.domain.useCase.GetCustomerOrdersUseCase
 import com.fcitu.smartfix.ui.shared.BaseViewModel
 import com.fcitu.smartfix.ui.utils.InternetConnectionAvailability
+import com.fcitu.smartfix.ui.utils.ServiceItemsProvider
 
 class HomeViewModel(
     private val getCustomerOrdersUseCase: GetCustomerOrdersUseCase,
@@ -40,39 +38,7 @@ class HomeViewModel(
         updateState {
             it.copy(
                 hasNetworkConnection = true,
-                servicesList = listOf(
-                    ServiceItem(
-                        serviceCategory = ServiceCategory.ELECTRICITY,
-                        serviceName = "Electricity",
-                        R.drawable.electricity_icon_active,
-                        R.drawable.electricity_icon
-                    ),
-                    ServiceItem(
-                        serviceCategory = ServiceCategory.PLUMBING,
-                        "Plumbing",
-                        R.drawable.plumbing_icon_active,
-                        R.drawable.plumbing_icon
-                    ),
-                    ServiceItem(
-                        serviceCategory = ServiceCategory.CONDITIONING,
-                        "Conditioning",
-                        R.drawable.conditioning_icon_active,
-                        R.drawable.conditioning_icon
-                    ),
-                    ServiceItem(
-                        serviceCategory = ServiceCategory.PAINTING,
-                        "Paints",
-                        R.drawable.painting_icon_active,
-                        R.drawable.painting_icon
-                    ),
-                    ServiceItem(
-                        serviceCategory = ServiceCategory.CARPENTRY,
-                        "Carpentry",
-                        R.drawable.carpentry_icon_active,
-                        R.drawable.carpentry_icon
-                    ),
-
-                    )
+                servicesList = ServiceItemsProvider.allServices
             )
         }
     }
@@ -186,6 +152,7 @@ class HomeViewModel(
 
     override fun onChooseServiceClicked() {
         val category = state.value.selectedCategory ?: return
+        updateState { it.copy(selectedCategory = null) }
         emitEffect(HomeUiEffect.NavigateToBooking(category))
     }
 
@@ -197,8 +164,8 @@ class HomeViewModel(
         emitEffect(HomeUiEffect.NavigateToNotifications)
     }
 
-    override fun onViewAllOrdersClicked(orders: List<Order>) {
-        emitEffect(HomeUiEffect.NavigateToAllActiveOrders(orders))
+    override fun onViewAllOrdersClicked() {
+        emitEffect(HomeUiEffect.NavigateToAllActiveOrders)
     }
 
     override fun onNavigateToAvailableTechnicianList(orderId: String) {

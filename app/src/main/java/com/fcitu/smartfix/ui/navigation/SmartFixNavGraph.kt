@@ -41,13 +41,13 @@ import com.fcitu.smartfix.ui.screen.customer.profile.CustomerProfileViewModel
 import com.fcitu.smartfix.ui.screen.customer.profile.ServiceHistoryScreen
 import com.fcitu.smartfix.ui.screen.customer.techniciansList.TechnicianListScreen
 import com.fcitu.smartfix.ui.screen.shared.login.LoginScreen
-import com.fcitu.smartfix.ui.screen.shared.orderDetails.OrderDetailsScreen
+//import com.fcitu.smartfix.ui.screen.shared.orderDetails.OrderDetailsScreen
 import com.fcitu.smartfix.ui.screen.shared.splash.SplashScreen
 import com.fcitu.smartfix.ui.screen.technician.home.TechHomeScreen
 import com.fcitu.smartfix.ui.screen.customer.booking.BookingScreen
 import com.fcitu.smartfix.ui.screen.technician.profile.AllReviewsScreen
-import com.fcitu.smartfix.ui.screen.technician.profile.TechnicianProfileScreen
-import com.fcitu.smartfix.ui.screen.technician.profile.TechnicianProfileViewModel
+//import com.fcitu.smartfix.ui.screen.technician.profile.TechnicianProfileScreen
+//import com.fcitu.smartfix.ui.screen.technician.profile.TechnicianProfileViewModel
 
 
 val LocalNavController = staticCompositionLocalOf<NavController> {
@@ -219,12 +219,12 @@ fun SmartFixNavGraph() {
                         MyOrdersScreen(navController = navController)
                     }
 
-                    composable<Route.OrderDetail> {
-                        OrderDetailsScreen(
-                            userRole = UserRole.CUSTOMER,
-                            onBackClicked = { navController.popBackStack() }
-                        )
-                    }
+//                    composable<Route.OrderDetail> {
+//                        OrderDetailsScreen(
+//                            userRole = UserRole.CUSTOMER,
+//                            onBackClicked = { navController.popBackStack() }
+//                        )
+//                    }
 
                     composable<Route.Tracking> { backStackEntry ->
                         val route = backStackEntry.toRoute<Route.Tracking>()
@@ -269,30 +269,30 @@ fun SmartFixNavGraph() {
                         )
                     }
 
-                    composable<Route.OrderDetail> {
-                        OrderDetailsScreen(
-                            userRole = UserRole.TECHNICIAN,
-                            onBackClicked = { navController.popBackStack() }
-                        )
-                    }
+//                    composable<Route.OrderDetail> {
+//                        OrderDetailsScreen(
+//                            userRole = UserRole.TECHNICIAN,
+//                            onBackClicked = { navController.popBackStack() }
+//                        )
+//                    }
 
                     composable<Route.TechnicianChat> {
                         TechnicianChatScreen()
                     }
 
-                    composable<Route.TechnicianProfile> {
-                        TechnicianProfileScreen()
-                    }
-
-                    composable<Route.AllReviews> {
-                        val viewModel: TechnicianProfileViewModel =
-                            org.koin.compose.viewmodel.koinViewModel()
-                        val state by viewModel.state.collectAsStateWithLifecycle()
-                        AllReviewsScreen(
-                            reviews = state.reviews,
-                            onBack = { navController.popBackStack() }
-                        )
-                    }
+//                    composable<Route.TechnicianProfile> {
+//                        TechnicianProfileScreen()
+//                    }
+//
+//                    composable<Route.AllReviews> {
+//                        val viewModel: TechnicianProfileViewModel =
+//                            org.koin.compose.viewmodel.koinViewModel()
+//                        val state by viewModel.state.collectAsStateWithLifecycle()
+//                        AllReviewsScreen(
+//                            reviews = state.reviews,
+//                            onBack = { navController.popBackStack() }
+//                        )
+//                    }
                 }
             }
         }

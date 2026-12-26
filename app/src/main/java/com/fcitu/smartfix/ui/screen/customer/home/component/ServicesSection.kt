@@ -86,7 +86,7 @@ private fun ServiceChip(
         label = "chipScale"
     )
 
-    val testStyle = if (isSelected) TextStyle(
+    val textStyle = if (isSelected) TextStyle(
         color = Color(0xFF1C1B1F),
         fontWeight = FontWeight.Bold,
         fontSize = 12.sp,
@@ -118,7 +118,7 @@ private fun ServiceChip(
         ) {
             Image(painter = painterResource(icon), contentDescription = "Service Icon")
         }
-        Text(text = serviceItem.serviceName, style = testStyle)
+        Text(text = serviceItem.serviceName, style = textStyle)
     }
 }
 

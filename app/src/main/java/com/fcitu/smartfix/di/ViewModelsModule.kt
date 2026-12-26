@@ -14,9 +14,7 @@ import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 
 val viewModelsModule = module {
-    // Splash Screen ViewModel
     viewModelOf(::SplashViewModel)
-    // Login Screen ViewModel
     viewModelOf(::LoginScreenViewModel)
     viewModelOf(::HomeViewModel)
     viewModelOf(::BookingViewModel)

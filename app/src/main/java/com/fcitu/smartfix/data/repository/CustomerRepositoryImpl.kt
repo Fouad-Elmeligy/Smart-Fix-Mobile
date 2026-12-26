@@ -38,12 +38,12 @@ class CustomerRepositoryImpl(
         }
 
         if (!snap.exists()) {
-            throw NotFoundException("Profile document not found: users/$uid")
+            throw NotFoundException("Profile document not found ")
         }
 
         val dto = snap.toObject<UserDto>()
         return dto?.toEntity()
-            ?: throw BadRequestException("Cannot parse the profile document users/$uid")
+            ?: throw BadRequestException("Cannot parse the profile document ")
     }
 
     override fun observeProfile(): Flow<User?> = callbackFlow {

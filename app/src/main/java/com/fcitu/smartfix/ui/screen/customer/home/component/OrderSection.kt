@@ -51,7 +51,7 @@ fun OrderSection(
             modifier = modifier,
             title = "Active Orders",
             actionName = if (state.hasActiveOrders && state.activeOrders.size > 1) "View All" else null,
-            onActionNameClick = { listener.onViewAllOrdersClicked(state.activeOrders) })
+            onActionNameClick = { listener.onViewAllOrdersClicked() })
         when {
             state.isLoadingActiveOrders -> {
                 Column(

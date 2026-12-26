@@ -27,7 +27,7 @@ import com.fcitu.smartfix.ui.screen.technician.home.component.ActiveJobSection
 import com.fcitu.smartfix.ui.screen.technician.home.component.AvailabilityToggleCard
 import com.fcitu.smartfix.ui.screen.technician.home.component.NewOrdersSection
 import com.fcitu.smartfix.ui.screen.technician.home.component.TechnicianHeader
-import com.fcitu.smartfix.ui.screen.technician.home.component.orderDetailsSheet
+//import com.fcitu.smartfix.ui.screen.technician.home.component.orderDetailsSheet
 import com.fcitu.smartfix.ui.screen.shared.component.NetworkOutageScreen
 import com.fcitu.smartfix.ui.utils.EffectHandler
 import org.koin.androidx.compose.koinViewModel
@@ -82,11 +82,11 @@ fun TechHomeContent(
                 })
         },
         overlays = {
-            orderDetailsSheet(
-                state = state,
-                isVisible = state.isOrderDetailsVisible, order = state.selectedOrderForSheet,
-                onDismiss = { listener.onDismissDetailsSheet() }
-            )
+//            orderDetailsSheet(
+//                state = state,
+//                isVisible = state.isOrderDetailsVisible, order = state.selectedOrderForSheet,
+//                onDismiss = { listener.onDismissDetailsSheet() }
+//            )
         }
 
     ) {

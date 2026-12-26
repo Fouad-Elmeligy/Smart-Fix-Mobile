@@ -51,8 +51,8 @@ data class UserInfoDto(
     @set:PropertyName("phone")
     var phone: String = "",
 
-    @get:PropertyName("photo_profile_local_phat")
-    @set:PropertyName("photo_profile_local_phat")
+    @get:PropertyName("photo_profile_local_path")
+    @set:PropertyName("photo_profile_local_path")
     var photoProfileLocalPhat: String = ""
 )
 

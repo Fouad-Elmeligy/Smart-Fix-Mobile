@@ -102,11 +102,12 @@ class TechnicianRepositoryImpl(
         techniciansCollection.document(uid).update(payload).await()
     }
 
-    override suspend fun updateAvailability(isAvailable: Boolean) {
+    override suspend fun updateAvailability(isAvailable: Boolean): Boolean {
         val uid = auth.currentUser?.uid ?: throw Exception("Not signed in")
         techniciansCollection.document(uid)
             .update("is_available", isAvailable, "updated_at", System.currentTimeMillis())
             .await()
+        return isAvailable
     }
 
     override suspend fun updateLocation(lat: Double, lng: Double) {

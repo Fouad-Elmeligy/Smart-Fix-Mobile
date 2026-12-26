@@ -13,7 +13,7 @@ interface TechnicianRepository {
     fun observeAvailableByCategory(category: ServiceCategory): Flow<List<Technician>>
     suspend fun search(category: ServiceCategory?, minRating: Float?, limit: Int, startAfterId: String?): List<Technician>
     suspend fun update(updates: Map<String, Any>)
-    suspend fun updateAvailability(isAvailable: Boolean)
+    suspend fun updateAvailability(isAvailable: Boolean): Boolean
     suspend fun updateLocation(lat: Double, lng: Double)
     suspend fun updateAvatar(localPath: String?)
     suspend fun updateFcmToken(token: String?)
