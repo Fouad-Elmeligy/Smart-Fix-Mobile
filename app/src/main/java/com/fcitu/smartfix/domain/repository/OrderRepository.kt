@@ -16,7 +16,6 @@ interface OrderRepository {
     suspend fun acceptOrder(orderId: String)
 
     suspend fun declineOrder(orderId: String)
-    fun observeAvailableOrders(): Flow<Order>
 
     suspend fun getTechnicianActiveOrder(): Order?
     suspend fun updateOrderStatus(orderId: String, status: OrderStatus)
