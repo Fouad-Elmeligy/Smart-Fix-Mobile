@@ -1,11 +1,16 @@
 package com.fcitu.smartfix.data.repository
 
 import com.fcitu.smartfix.data.remote.firebase.dto.OrderDto
+import com.fcitu.smartfix.data.remote.firebase.dto.TechnicianDto
 import com.fcitu.smartfix.data.remote.firebase.mapper.mapFirebaseException
 import com.fcitu.smartfix.data.remote.mapper.toDto
 import com.fcitu.smartfix.data.remote.mapper.toEntity
 import com.fcitu.smartfix.domain.entity.Order
+import com.fcitu.smartfix.domain.exception.BadRequestException
+import com.fcitu.smartfix.domain.exception.InvalidRequestException
+import com.fcitu.smartfix.domain.exception.NotFoundException
 import com.fcitu.smartfix.domain.exception.SessionExpiredException
+import com.fcitu.smartfix.domain.exception.SmartFixException
 import com.fcitu.smartfix.domain.model.OrderStatus
 import com.fcitu.smartfix.domain.model.ServiceCategory
 import com.fcitu.smartfix.domain.repository.OrderRepository
@@ -13,6 +18,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.Transaction
 import com.google.firebase.firestore.toObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
@@ -25,6 +31,15 @@ class OrderRepositoryImpl(
     private val db: FirebaseFirestore,
 ) : OrderRepository {
     private val ordersCollection get() = db.collection("orders")
+    private val techniciansCollection get() = db.collection("technicians")
+
+    // Statuses that mean the signed-in technician owns the job right now.
+    private val activeOrderStatuses = listOf(
+        OrderStatus.ASSIGNED,
+        OrderStatus.ON_WAY,
+        OrderStatus.ARRIVED,
+        OrderStatus.IN_PROGRESS,
+    )
 
     override suspend fun getCustomerOrders(): List<Order> {
         val uid = currentCustomerId() ?: throw SessionExpiredException()
@@ -88,28 +103,144 @@ class OrderRepositoryImpl(
 
     private fun currentCustomerId(): String? = auth.currentUser?.uid
 
+    // Equality on technician.id only — no composite index needed.
     override suspend fun getTechnicianOrders(): List<Order> {
-        TODO("Not yet implemented")
+        val uid = currentTechnicianId()
+        val snap = try {
+            ordersCollection
+                .whereEqualTo("technician.id", uid)
+                .limit(100)
+                .get()
+                .await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
+        }
+        return snap.documents.mapNotNull { it.toObject<OrderDto>()?.toEntity() }
+            .sortedByDescending { it.timeline.createdAt ?: 0L }
     }
 
-    override suspend fun getOrderDetails(orderId: String): Order {
-        TODO("Not yet implemented")
-    }
+    override suspend fun getOrderDetails(orderId: String): Order =
+        getById(orderId) ?: throw NotFoundException("Order $orderId not found")
 
+    /**
+     * Direct dispatch accept — one atomic transaction:
+     * - the order must still be PENDING_CONFIRMATION (not timed out, not
+     *   already taken) and must be addressed to this technician
+     * - order -> ASSIGNED with timeline.accepted_at
+     * - technician -> is_available=false, is_on_job=true (one job at a time)
+     *
+     * Concurrent accepts (two devices, or a client racing the server
+     * timeout) are safe: the first transaction wins, later ones fail the
+     * status check and surface a clear error.
+     */
     override suspend fun acceptOrder(orderId: String) {
-        TODO("Not yet implemented")
+        val uid = currentTechnicianId()
+        val orderRef = ordersCollection.document(orderId)
+        val technicianRef = techniciansCollection.document(uid)
+        try {
+            db.runTransaction(Transaction.Function<Void> { tx ->
+                val snap = tx.get(orderRef)
+                if (!snap.exists()) {
+                    throw NotFoundException("Order $orderId not found")
+                }
+                val status = snap.getString("status")
+                val assignedTechId = snap.getString("technician.id")
+                val alreadyAcceptedByMe = status == OrderStatus.ASSIGNED.name && assignedTechId == uid
+                if (!alreadyAcceptedByMe) {
+                    if (status != OrderStatus.PENDING_CONFIRMATION.name ||
+                        (assignedTechId != null && assignedTechId != uid)
+                    ) {
+                        throw InvalidRequestException("This order is no longer waiting for your confirmation")
+                    }
+                    val now = System.currentTimeMillis()
+                    tx.update(
+                        orderRef,
+                        mapOf(
+                            "status" to OrderStatus.ASSIGNED.name,
+                            "timeline.accepted_at" to now,
+                            "updated_at" to now,
+                        ),
+                    )
+                    tx.update(
+                        technicianRef,
+                        mapOf(
+                            "is_available" to false,
+                            "is_on_job" to true,
+                            "updated_at" to now,
+                        ),
+                    )
+                }
+                null
+            }).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: SmartFixException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
+        }
     }
 
+    /**
+     * Decline (manual or via the client 2-minute timer): the order goes back
+     * to PENDING_ASSIGNMENT so the customer can pick another technician from
+     * the SAME order, and the declining technician is recorded in
+     * declined_technician_ids so the customer's list can exclude them.
+     *
+     * Safe no-op when the order already moved on (another technician accepted
+     * it, the server timeout fired first, ...).
+     */
     override suspend fun declineOrder(orderId: String) {
-        TODO("Not yet implemented")
-    }
-
-    override fun observeAvailableOrders(): Flow<Order> {
-        TODO("Not yet implemented")
+        val uid = currentTechnicianId()
+        val orderRef = ordersCollection.document(orderId)
+        try {
+            db.runTransaction(Transaction.Function<Void> { tx ->
+                val snap = tx.get(orderRef)
+                if (snap.exists() &&
+                    snap.getString("status") == OrderStatus.PENDING_CONFIRMATION.name
+                ) {
+                    val now = System.currentTimeMillis()
+                    tx.update(
+                        orderRef,
+                        mapOf(
+                            "status" to OrderStatus.PENDING_ASSIGNMENT.name,
+                            "technician" to emptyMap<String, Any>(),
+                            "declined_technician_ids" to FieldValue.arrayUnion(uid),
+                            "timeline.pending_confirmation_at" to FieldValue.delete(),
+                            "timeline.accepted_at" to FieldValue.delete(),
+                            "updated_at" to now,
+                        ),
+                    )
+                }
+                null
+            }).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: SmartFixException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
+        }
     }
 
     override suspend fun getTechnicianActiveOrder(): Order? {
-        TODO("Not yet implemented")
+        val uid = currentTechnicianId()
+        val snap = try {
+            ordersCollection
+                .whereEqualTo("technician.id", uid)
+                .limit(100)
+                .get()
+                .await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
+        }
+        return snap.documents.mapNotNull { it.toObject<OrderDto>()?.toEntity() }
+            .filter { it.status in activeOrderStatuses }
+            .maxByOrNull { it.timeline.createdAt ?: 0L }
     }
 
     override suspend fun updateOrderStatus(
@@ -202,22 +333,30 @@ class OrderRepositoryImpl(
         awaitClose { reg.remove() }
     }
 
+    // Equality on technician.id only; the status filter and created_at sort
+    // run in memory so this realtime query needs no composite index. The
+    // order leaves the query result on ANY status change (accepted /
+    // declined / timed out) because the technician snapshot is cleared —
+    // which is what makes the "rejected order reappears" bug impossible:
+    // the server list is the single source of truth for what is pending.
     override fun observeByTechnician(
         technicianId: String,
         status: OrderStatus?
     ): Flow<List<Order>> = callbackFlow {
-        var query = ordersCollection.whereEqualTo("technician.id", technicianId)
-        if (status != null) query = query.whereEqualTo("status", status.name)
-        query = query.orderBy("timeline.created_at", Query.Direction.DESCENDING)
-        val reg = query.addSnapshotListener { snap, error ->
-            if (error != null) {
-                close(error); return@addSnapshotListener
+        val reg = ordersCollection
+            .whereEqualTo("technician.id", technicianId)
+            .limit(100)
+            .addSnapshotListener { snap, error ->
+                if (error != null) {
+                    close(error); return@addSnapshotListener
+                }
+                val list = snap?.documents
+                    ?.mapNotNull { doc -> doc.toObject<OrderDto>()?.toEntity() }
+                    ?.filter { status == null || it.status == status }
+                    ?.sortedByDescending { it.timeline.createdAt ?: 0L }
+                    ?: emptyList()
+                trySend(list)
             }
-            val list = snap?.documents?.mapNotNull { doc ->
-                doc.toObject<OrderDto>()?.toEntity()
-            } ?: emptyList()
-            trySend(list)
-        }
         awaitClose { reg.remove() }
     }
 
@@ -270,47 +409,126 @@ class OrderRepositoryImpl(
 
             else -> {}
         }
-        ordersCollection.document(orderId).update(updates).await()
+        try {
+            ordersCollection.document(orderId).update(updates).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
+        }
     }
 
+    /**
+     * Customer picked a technician: the order moves to PENDING_CONFIRMATION
+     * (NOT ASSIGNED) so the technician gets the 2-minute accept/decline
+     * window. Writes a full technician snapshot so the order and the
+     * customer's history stay readable, plus timeline.pending_confirmation_at
+     * which the server-side Cloud Function uses as the authoritative timeout
+     * source.
+     */
     override suspend fun assignTechnician(
         orderId: String,
         technicianId: String,
         technicianName: String
     ) {
-        val now = System.currentTimeMillis()
-        ordersCollection.document(orderId).update(
-            mapOf(
-                "technician" to mapOf("id" to technicianId, "name" to technicianName),
-                "status" to OrderStatus.ASSIGNED.name,
-                "timeline.accepted_at" to now,
-                "updated_at" to now
-            )
-        ).await()
+        val orderRef = ordersCollection.document(orderId)
+        val technicianDoc = try {
+            techniciansCollection.document(technicianId).get().await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
+        }
+        if (!technicianDoc.exists()) {
+            throw NotFoundException("Technician $technicianId not found")
+        }
+        val tech = technicianDoc.toObject<TechnicianDto>()
+            ?: throw BadRequestException("Cannot parse the technician document")
+        if (!tech.isAvailable || tech.isOnJob) {
+            throw InvalidRequestException("This technician is not available right now")
+        }
+        val snapshotName = technicianName.ifBlank {
+            "${tech.firstName} ${tech.lastName}".trim()
+        }
+        // Keys must match TechnicianInfoDto's @PropertyName mapping exactly.
+        val technicianSnapshot = mapOf(
+            "id" to tech.id,
+            "name" to snapshotName,
+            "phone" to tech.phoneNumber,
+            "photo_profile_local_phat" to (tech.profilePhotoLocalPath ?: ""),
+            "rating" to tech.averageRating.toDouble(),
+            "review_count" to tech.reviewCount,
+        )
+        try {
+            db.runTransaction(Transaction.Function<Void> { tx ->
+                val snap = tx.get(orderRef)
+                if (!snap.exists()) {
+                    throw NotFoundException("Order $orderId not found")
+                }
+                if (snap.getString("status") != OrderStatus.PENDING_ASSIGNMENT.name) {
+                    throw InvalidRequestException("This order is no longer waiting for a technician")
+                }
+                val now = System.currentTimeMillis()
+                tx.update(
+                    orderRef,
+                    mapOf(
+                        "technician" to technicianSnapshot,
+                        "status" to OrderStatus.PENDING_CONFIRMATION.name,
+                        "timeline.pending_confirmation_at" to now,
+                        "updated_at" to now,
+                    ),
+                )
+                null
+            }).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: SmartFixException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
+        }
     }
 
     override suspend fun appendBeforeRepairPhoto(
         orderId: String,
         imageLocalId: String
     ) {
-        ordersCollection.document(orderId)
-            .update("repair_photos.before_repair_local_paths", FieldValue.arrayUnion(imageLocalId))
-            .await()
+        try {
+            ordersCollection.document(orderId)
+                .update("repair_photos.before_repair_local_paths", FieldValue.arrayUnion(imageLocalId))
+                .await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
+        }
     }
 
     override suspend fun appendAfterRepairPhoto(
         orderId: String,
         imageLocalId: String
     ) {
-        ordersCollection.document(orderId)
-            .update("repair_photos.after_repair_local_paths", FieldValue.arrayUnion(imageLocalId))
-            .await()
+        try {
+            ordersCollection.document(orderId)
+                .update("repair_photos.after_repair_local_paths", FieldValue.arrayUnion(imageLocalId))
+                .await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
+        }
     }
 
     override suspend fun appendProblemPhoto(orderId: String, imageLocalId: String) {
-        ordersCollection.document(orderId)
-            .update("details.problem_photo_local_paths", FieldValue.arrayUnion(imageLocalId))
-            .await()
+        try {
+            ordersCollection.document(orderId)
+                .update("details.problem_photo_local_paths", FieldValue.arrayUnion(imageLocalId))
+                .await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
+        }
     }
 
     override suspend fun removePhoto(
@@ -320,10 +538,17 @@ class OrderRepositoryImpl(
     ) {
         val field = if (isBefore) "repair_photos.before_repair_local_paths"
         else "repair_photos.after_repair_local_paths"
-        ordersCollection.document(orderId)
-            .update(field, FieldValue.arrayRemove(imageLocalId))
-            .await()
+        try {
+            ordersCollection.document(orderId)
+                .update(field, FieldValue.arrayRemove(imageLocalId))
+                .await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
+        }
     }
 
-
+    private fun currentTechnicianId(): String =
+        auth.currentUser?.uid ?: throw SessionExpiredException()
 }
