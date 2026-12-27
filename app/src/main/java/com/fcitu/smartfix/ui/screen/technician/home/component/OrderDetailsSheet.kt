@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Icon
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +38,7 @@ import com.fcitu.smartfix.ui.designSystem.components.text.Text
 import com.fcitu.smartfix.ui.screen.technician.home.TechHomeUiState
 import com.fcitu.smartfix.ui.utils.openImageInExternalApp
 import kotlinx.coroutines.launch
+import java.io.File
 
 fun ScaffoldScope.orderDetailsSheet(
     state: TechHomeUiState,
@@ -84,9 +86,15 @@ fun ScaffoldScope.orderDetailsSheet(
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            items(order.details.problemPhotoLocalPaths) { imageUrl ->
+                            items(order.details.problemPhotoLocalPaths) { photoPath ->
+                                // Problem photos are stored as absolute local
+                                // file paths — wrap them in File so Coil can
+                                // load them (same pattern as ProfilePhoto).
+                                val model = remember(photoPath) {
+                                    if (photoPath.startsWith("/")) File(photoPath) else photoPath
+                                }
                                 AsyncImage(
-                                    model = imageUrl,
+                                    model = model,
                                     contentDescription = "Problem photo",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
@@ -94,7 +102,7 @@ fun ScaffoldScope.orderDetailsSheet(
                                         .clip(RoundedCornerShape(12.dp))
                                         .clickable {
                                             scope.launch {
-                                                openImageInExternalApp(context, imageUrl)
+                                                openImageInExternalApp(context, photoPath)
                                             }
                                         }
                                 )
