@@ -16,3 +16,9 @@ local.properties
 /.idea/
 /app/google-services.json
 .kotlin/
+
+# Firebase Cloud Functions
+functions/node_modules/
+functions/*.log
+firebase-debug.log
+firebase-debug.*.log
