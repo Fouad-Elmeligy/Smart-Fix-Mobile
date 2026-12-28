@@ -22,6 +22,10 @@ class TechHomeViewModel(
     private var profileLoadJob: Job? = null
     private var profileLoaded = false
 
+    // Ids from the latest server emission — used to tell "the decline failed,
+    // the order is still pending" apart from "the order left the server".
+    private var lastServerOrderIds: Set<String> = emptySet()
+
     init {
         loadTechnicianInfo()
     }
