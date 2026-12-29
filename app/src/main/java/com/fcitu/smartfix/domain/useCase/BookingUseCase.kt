@@ -10,6 +10,7 @@ import com.fcitu.smartfix.domain.exception.SmartFixException
 import com.fcitu.smartfix.domain.model.OrderStatus
 import com.fcitu.smartfix.domain.model.ServiceCategory
 import com.fcitu.smartfix.domain.repository.CustomerRepository
+import com.fcitu.smartfix.domain.repository.ImageUploader
 import com.fcitu.smartfix.domain.repository.OrderRepository
 import kotlinx.coroutines.CancellationException
 import java.io.File
@@ -20,9 +21,15 @@ import java.util.UUID
  * Creates a customer booking order from the booking screen form.
  *
  * Flow: validate input -> resolve the customer profile -> persist the picked
- * problem photos locally (photo-picker grants are temporary) -> resolve the
- * address coordinates (GPS/map coordinates when available, geocoding the
- * typed address otherwise) -> create the order in Firestore.
+ * problem photos (photo-picker grants are temporary) -> resolve the address
+ * coordinates (GPS/map coordinates when available, geocoding the typed
+ * address otherwise) -> create the order in Firestore.
+ *
+ * When an ImageUploader is configured (e.g. the Cloudinary uploader, see
+ * CloudinaryConfig in the data layer) the photos are uploaded and the
+ * order stores their https URLs, so every device — including the
+ * technician's — can load them. Without a configuration the photos stay
+ * as device-local paths.
  *
  * All Firebase/IO failures arrive already mapped to [SmartFixException]
  * subtypes by the repositories, so the UI can show them directly.
@@ -31,6 +38,7 @@ class BookingUseCase(
     private val orderRepository: OrderRepository,
     private val customerRepository: CustomerRepository,
     private val context: Context,
+    private val imageUploader: ImageUploader,
 ) {
     suspend operator fun invoke(
         serviceCategory: String,
@@ -59,7 +67,7 @@ class BookingUseCase(
                 .getOrDefault(ServiceCategory.ELECTRICITY)
 
             val customer = customerRepository.getProfile()
-            val photoPaths = savePhotos(problemPhotos)
+            val photoRefs = persistPhotos(problemPhotos)
             val address = buildAddress(location, latitude, longitude, floor, apartmentNo)
 
             val order = Order(
@@ -74,7 +82,7 @@ class BookingUseCase(
                     serviceCategory = category,
                     title = shortTitle.trim(),
                     description = detailedDescription.trim(),
-                    problemPhotoLocalPaths = photoPaths,
+                    problemPhotoLocalPaths = photoRefs,
                     address = address,
                     additionalNotes = additionalNotes?.trim().orEmpty()
                 ),
@@ -88,6 +96,31 @@ class BookingUseCase(
             throw e
         } catch (e: Exception) {
             Result.failure(e)
+        }
+    }
+
+    /**
+     * Copies the picked photo URIs into app-internal storage (photo-picker
+     * access grants are temporary, so the bytes must be copied while the
+     * URIs are still readable), then — when an ImageUploader is configured —
+     * uploads the copies and returns their https URLs, deleting the local
+     * files afterwards. Without an uploader the local paths are returned
+     * as-is (photos remain device-local).
+     */
+    private suspend fun persistPhotos(photos: List<Uri>): List<String> {
+        val localPaths = savePhotos(photos)
+        if (localPaths.isEmpty() || !imageUploader.isConfigured) return localPaths
+        return try {
+            val urls = localPaths.map { path -> imageUploader.upload(File(path)) }
+            localPaths.forEach { File(it).delete() }
+            urls
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            localPaths.forEach { File(it).delete() }
+            throw SmartFixException(
+                "Couldn't upload the selected photos, please check your internet connection and try again"
+            )
         }
     }
 

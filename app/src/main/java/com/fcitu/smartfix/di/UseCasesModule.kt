@@ -15,7 +15,8 @@ val useCasesModule = module {
         BookingUseCase(
             orderRepository = get(),
             customerRepository = get(),
-            context = androidContext()
+            context = androidContext(),
+            imageUploader = get()
         )
     }
 }
