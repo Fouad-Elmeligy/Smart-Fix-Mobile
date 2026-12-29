@@ -1,11 +1,14 @@
 package com.fcitu.smartfix.ui.screen.customer.booking
 
+import android.content.Context
 import android.net.Uri
+import com.fcitu.smartfix.R
 import com.fcitu.smartfix.domain.useCase.BookingUseCase
 import com.fcitu.smartfix.ui.shared.BaseViewModel
 
 class BookingViewModel(
     private val bookingUseCase: BookingUseCase,
+    private val appContext: Context,
 ) : BaseViewModel<BookingUiState, BookingUiEffect>(BookingUiState()), BookingInteractionListener {
 
     private var serviceCategory: String = ""
@@ -47,7 +50,10 @@ class BookingViewModel(
         if (dropped) {
             emitEffect(
                 BookingUiEffect.ShowSnackBar(
-                    "You can add up to ${BookingUiState.MAX_PHOTOS} photos.",
+                    appContext.getString(
+                        R.string.booking_photos_limit_snackbar,
+                        BookingUiState.MAX_PHOTOS
+                    ),
                     isError = true
                 )
             )
@@ -78,7 +84,7 @@ class BookingViewModel(
     override fun onAddPhotoClicked() {
         val remaining = BookingUiState.MAX_PHOTOS - state.value.problemPhotos.size
         if (remaining > 0) {
-            emitEffect(BookingUiEffect.LaunchImagePicker(remaining))
+            emitEffect(BookingUiEffect.LaunchImagePicker)
         }
     }
 
@@ -101,7 +107,7 @@ class BookingViewModel(
         } else {
             emitEffect(
                 BookingUiEffect.ShowSnackBar(
-                    "Please fill in all required fields.",
+                    appContext.getString(R.string.booking_fill_required_fields),
                     isError = true
                 )
             )
@@ -157,7 +163,7 @@ class BookingViewModel(
                     updateState { it.copy(isLoading = false, errorMessage = error?.message) }
                     emitEffect(
                         BookingUiEffect.ShowSnackBar(
-                            error?.message ?: "Unknown error occurred",
+                            error?.message ?: appContext.getString(R.string.error_unknown),
                             isError = true
                         )
                     )
@@ -167,7 +173,7 @@ class BookingViewModel(
                 updateState { it.copy(isLoading = false, errorMessage = error.message) }
                 emitEffect(
                     BookingUiEffect.ShowSnackBar(
-                        error.message ?: "Unknown error occurred",
+                        error.message ?: appContext.getString(R.string.error_unknown),
                         isError = true
                     )
                 )

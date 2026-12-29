@@ -362,7 +362,7 @@ private fun BookingEffectsHandler(
                 )
             }
 
-            is BookingUiEffect.LaunchImagePicker -> {
+            BookingUiEffect.LaunchImagePicker -> {
                 pickMultipleVisualMedia.launch(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                 )

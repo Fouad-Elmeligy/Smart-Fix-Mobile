@@ -21,7 +21,7 @@
     <string name="booking_detailed_description_hint">Describe the problem with as much detail as possible...</string>
     <string name="booking_photos_label">Problem Photos</string>
     <string name="booking_photos_limit_reached">Maximum 10 photos reached</string>
-    <string name="booking_photos_limit_snackbar">You can add up to 10 photos.</string>
+    <string name="booking_photos_limit_snackbar">You can add up to %1$d photos.</string>
     <string name="booking_add_photo">Add Photo</string>
     <string name="booking_location_label">Location</string>
     <string name="booking_location_hint">Enter your address</string>

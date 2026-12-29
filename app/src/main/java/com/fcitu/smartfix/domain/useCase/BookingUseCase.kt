@@ -99,16 +99,20 @@ class BookingUseCase(
     private fun savePhotos(photos: List<Uri>): List<String> {
         if (photos.isEmpty()) return emptyList()
         val dir = File(context.filesDir, "problem_photos").apply { mkdirs() }
-        return photos.map { uri ->
-            try {
+        val saved = mutableListOf<File>()
+        return try {
+            photos.map { uri ->
                 val file = File(dir, "${System.currentTimeMillis()}_${UUID.randomUUID()}.jpg")
                 context.contentResolver.openInputStream(uri)?.use { input ->
                     file.outputStream().use { output -> input.copyTo(output) }
                 }
+                saved += file
                 file.absolutePath
-            } catch (e: Exception) {
-                throw SmartFixException("Couldn't save the selected photos, please try again")
             }
+        } catch (e: Exception) {
+            // Don't leave half-saved files behind when a photo fails mid-batch.
+            saved.forEach { it.delete() }
+            throw SmartFixException("Couldn't save the selected photos, please try again")
         }
     }
 
