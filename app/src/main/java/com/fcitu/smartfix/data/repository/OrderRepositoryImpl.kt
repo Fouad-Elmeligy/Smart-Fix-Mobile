@@ -333,18 +333,18 @@ class OrderRepositoryImpl(
         awaitClose { reg.remove() }
     }
 
-    // Equality on technician.id only; the status filter and created_at sort
-    // run in memory so this realtime query needs no composite index. The
-    // order leaves the query result on ANY status change (accepted /
-    // declined / timed out) because the technician snapshot is cleared —
-    // which is what makes the "rejected order reappears" bug impossible:
-    // the server list is the single source of truth for what is pending.
+    // Equality-only filters (technician.id + status) — no composite index
+    // needed; created_at sorting runs in memory. The order leaves the query
+    // result on ANY status change (accepted / declined / timed out) because
+    // the status moves or the technician snapshot is cleared — the server
+    // list is the single source of truth for what is still pending.
     override fun observeByTechnician(
         technicianId: String,
         status: OrderStatus?
     ): Flow<List<Order>> = callbackFlow {
         val reg = ordersCollection
             .whereEqualTo("technician.id", technicianId)
+            .whereEqualTo("status", status?.name)
             .limit(100)
             .addSnapshotListener { snap, error ->
                 if (error != null) {
@@ -352,7 +352,6 @@ class OrderRepositoryImpl(
                 }
                 val list = snap?.documents
                     ?.mapNotNull { doc -> doc.toObject<OrderDto>()?.toEntity() }
-                    ?.filter { status == null || it.status == status }
                     ?.sortedByDescending { it.timeline.createdAt ?: 0L }
                     ?: emptyList()
                 trySend(list)
@@ -396,7 +395,6 @@ class OrderRepositoryImpl(
             "status" to status.name,
             "updated_at" to now
         )
-// State machine: each status updates its own timeline field
         when (status) {
             OrderStatus.ASSIGNED -> updates["timeline.accepted_at"] = now
             OrderStatus.ON_WAY -> updates["timeline.on_way_at"] = now
