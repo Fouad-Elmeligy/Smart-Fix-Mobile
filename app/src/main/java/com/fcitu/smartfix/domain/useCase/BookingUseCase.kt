@@ -101,11 +101,16 @@ class BookingUseCase(
 
     /**
      * Copies the picked photo URIs into app-internal storage (photo-picker
-     * access grants are temporary, so the bytes must be copied while the
+     * grants are temporary, so the bytes must be copied while the
      * URIs are still readable), then — when an ImageUploader is configured —
      * uploads the copies and returns their https URLs, deleting the local
      * files afterwards. Without an uploader the local paths are returned
      * as-is (photos remain device-local).
+     *
+     * Specific SmartFixException messages from the uploader (missing/empty/
+     * oversized file, unsupported format, or Cloudinary's own error message)
+     * pass through unchanged; unexpected IO failures get the generic
+     * network wording instead.
      */
     private suspend fun persistPhotos(photos: List<Uri>): List<String> {
         val localPaths = savePhotos(photos)
@@ -115,6 +120,11 @@ class BookingUseCase(
             localPaths.forEach { File(it).delete() }
             urls
         } catch (e: CancellationException) {
+            throw e
+        } catch (e: SmartFixException) {
+            // The uploader already produced a user-facing, specific message —
+            // don't bury it under the generic network wording.
+            localPaths.forEach { File(it).delete() }
             throw e
         } catch (e: Exception) {
             localPaths.forEach { File(it).delete() }
