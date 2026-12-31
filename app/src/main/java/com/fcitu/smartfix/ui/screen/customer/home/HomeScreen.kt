@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.fcitu.smartfix.R
@@ -54,7 +55,7 @@ private fun HomeContent(
         backgroundColor = Color(0xFFF2F4F7),
         statusBarColor = Color.Transparent,
         topBar = {
-            HomeAppBar(title = "Smart Fix", leadingContent = {
+            HomeAppBar(title = stringResource(R.string.app_name), leadingContent = {
                 Image(
                     painter = painterResource(R.drawable.notification_icon),
                     contentDescription = "",

@@ -7,18 +7,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.fcitu.smartfix.R
 import com.fcitu.smartfix.ui.designSystem.components.text.Text
 import com.fcitu.smartfix.ui.designSystem.theme.Cairo
 
 @Composable
 fun WelcomeMessage(modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth()) {
+        val appName = stringResource(R.string.app_name)
+
         Text(
-            text = "SMART FIX",
+            text = appName,
             style = TextStyle(
                 fontFamily = Cairo,
                 fontWeight = FontWeight.Bold,
@@ -30,7 +34,7 @@ fun WelcomeMessage(modifier: Modifier = Modifier) {
                 .padding(bottom = 12.dp)
         )
         Text(
-            text = "Welcome Back to SMART FIX",
+            text = "Welcome Back to $appName",
             style = TextStyle(
                 fontFamily = Cairo,
                 fontWeight = FontWeight.SemiBold,

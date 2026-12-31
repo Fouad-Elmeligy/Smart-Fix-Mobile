@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Smart Fix"
+rootProject.name = "Fannio"
 include(":app")

@@ -98,7 +98,7 @@ fun TechHomeContent(
         statusBarColor = Color.Transparent,
         topBar = {
             HomeAppBar(
-                "Smart Fix",
+                stringResource(R.string.app_name),
                 leadingContent = {
                     Image(
                         painter = painterResource(R.drawable.notification_icon),
@@ -138,7 +138,7 @@ fun TechHomeContent(
             }
 
 
-            // ── Availability Toggle ───────────────────────────────────────────
+            // ── Availability Toggle ───────────────────────────────────────
             AvailabilityToggleCard(
                 isAvailable = state.isAvailable,
                 canToggle = state.canToggleAvailability,

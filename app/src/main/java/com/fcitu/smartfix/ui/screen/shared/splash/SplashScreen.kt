@@ -7,7 +7,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fcitu.smartfix.R
 import com.fcitu.smartfix.ui.screen.shared.component.NetworkOutageScreen
 import com.fcitu.smartfix.ui.utils.EffectHandler
 import org.koin.androidx.compose.koinViewModel
@@ -47,7 +49,7 @@ private fun SplashContent(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            Text("SmartFix")
+            Text(stringResource(R.string.app_name))
         }
     }
 }

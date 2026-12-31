@@ -1,4 +1,4 @@
-# SmartFix Cloud Functions
+# Fannio Cloud Functions
 
 Server-side guard for the **Direct Dispatch** confirmation window.
 
