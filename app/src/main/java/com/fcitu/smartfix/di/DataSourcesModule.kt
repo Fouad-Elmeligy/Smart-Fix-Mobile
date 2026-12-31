@@ -1,8 +1,10 @@
 package com.fcitu.smartfix.di
 
 import com.fcitu.smartfix.data.local.UserDataStore
+import com.fcitu.smartfix.data.location.AndroidLocationService
 import com.fcitu.smartfix.data.remote.cloudinary.CloudinaryImageUploader
 import com.fcitu.smartfix.domain.repository.ImageUploader
+import com.fcitu.smartfix.domain.service.LocationService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,4 +19,5 @@ val dataSourceModule = module {
     // Data Sources
     single { UserDataStore(androidContext()) }
     single { CloudinaryImageUploader() } bind ImageUploader::class
+    single { AndroidLocationService(androidContext()) } bind LocationService::class
 }

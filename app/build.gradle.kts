@@ -1,5 +1,18 @@
 import java.util.Properties
 
+// The Google Maps API key is read from local.properties — a file Git never
+// commits, so the key stays out of the repository. Add the line
+//   MAPS_API_KEY=your_key_here
+// next to sdk.dir in local.properties, then sync and rebuild. Until the key
+// is set the app still compiles and runs; the map itself renders blank with
+// a log asking for the key.
+val localProperties = Properties().apply {
+    val localPropertiesFile = rootProject.file("local.properties")
+    if (localPropertiesFile.exists()) {
+        localPropertiesFile.inputStream().use { stream -> load(stream) }
+    }
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -22,6 +35,9 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Injected into AndroidManifest's com.google.android.geo.API_KEY meta-data.
+        manifestPlaceholders["MAPS_API_KEY"] = localProperties.getProperty("MAPS_API_KEY") ?: ""
     }
 
     buildTypes {
@@ -63,8 +79,10 @@ dependencies {
     implementation(libs.firebase.appcheck)
     implementation(libs.firebase.functions)
 
-// ── Google Play Services Location ──────────────
+// ── Google Play Services Location & Maps ───────
     implementation(libs.play.services.location)
+    implementation(libs.play.services.maps)
+    implementation(libs.maps.compose)                   // Jetpack Compose wrappers for Google Maps
     implementation(libs.play.services.auth)
     // ── Core ──────────────────────────────────────────
     implementation(libs.androidx.core.ktx)
