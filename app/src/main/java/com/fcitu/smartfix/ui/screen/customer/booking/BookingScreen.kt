@@ -1,7 +1,6 @@
 package com.fcitu.smartfix.ui.screen.customer.booking
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -37,6 +36,7 @@ import com.fcitu.smartfix.ui.designSystem.components.scaffold.Scaffold
 import com.fcitu.smartfix.ui.designSystem.components.snackBar.LocalSnackBarHostController
 import com.fcitu.smartfix.ui.designSystem.components.snackBar.SnackBarData
 import com.fcitu.smartfix.ui.designSystem.components.text.Text
+import com.fcitu.smartfix.ui.designSystem.components.textField.TextField
 import com.fcitu.smartfix.ui.designSystem.theme.Cairo
 import com.fcitu.smartfix.ui.designSystem.theme.PrimaryOrange
 import com.fcitu.smartfix.ui.screen.customer.booking.components.AdditionalNotesSection
@@ -48,7 +48,6 @@ import com.fcitu.smartfix.ui.screen.customer.booking.components.ProblemDescripti
 import com.fcitu.smartfix.ui.screen.customer.booking.components.ProblemHeaderSection
 import com.fcitu.smartfix.ui.screen.customer.booking.components.ProblemPhotoPickerSection
 import com.fcitu.smartfix.ui.utils.EffectHandler
-import com.fcitu.smartfix.ui.utils.LocationUtils
 import kotlinx.coroutines.flow.SharedFlow
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -156,7 +155,9 @@ private fun BookingScreenContent(
                 }
             }
 
-            dialog(isVisible = uiState.showLocationDialog) { isVisible ->
+            // Location options: all three ways to set the address in one
+            // dialog, opened by clicking the location image on the form.
+            dialog(isVisible = uiState.showLocationDialog && !uiState.isManualLocationEntry) { isVisible ->
                 BasicDialog(
                     isVisible = isVisible,
                     onDismiss = interactionListener::onDismissLocationDialog,
@@ -174,6 +175,18 @@ private fun BookingScreenContent(
                                 containerColor = PrimaryOrange,
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            TextButton(
+                                text = stringResource(R.string.booking_choose_on_map),
+                                onClick = interactionListener::onChooseOnMapClicked,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            TextButton(
+                                text = stringResource(R.string.booking_type_address),
+                                onClick = interactionListener::onManualLocationEntryClicked,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     }
                 ) {
@@ -186,6 +199,61 @@ private fun BookingScreenContent(
                         ),
                         modifier = Modifier.align(Alignment.Center)
                     )
+                }
+            }
+
+            // Manual address entry mode of the same dialog: the typed address
+            // is saved with its coordinates resolved right away.
+            dialog(isVisible = uiState.showLocationDialog && uiState.isManualLocationEntry) { isVisible ->
+                BasicDialog(
+                    isVisible = isVisible,
+                    onDismiss = interactionListener::onBackToLocationOptions,
+                    onCancelClick = interactionListener::onBackToLocationOptions,
+                    actionButtons = {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            PrimaryButton(
+                                text = stringResource(R.string.booking_manual_address_save),
+                                onClick = interactionListener::onManualAddressConfirmed,
+                                isEnabled = !uiState.isLocating &&
+                                    uiState.manualLocationDraft.isNotBlank(),
+                                containerColor = PrimaryOrange,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            TextButton(
+                                text = stringResource(R.string.booking_back_to_options),
+                                onClick = interactionListener::onBackToLocationOptions,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = stringResource(R.string.booking_manual_address_title),
+                            style = TextStyle(
+                                fontFamily = Cairo,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp
+                            )
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        TextField(
+                            value = uiState.manualLocationDraft,
+                            onValueChanged = interactionListener::onManualLocationDraftChanged,
+                            title = stringResource(R.string.booking_manual_address_label),
+                            hint = stringResource(R.string.booking_manual_address_hint),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             }
 
@@ -275,7 +343,6 @@ private fun BookingScreenContent(
     }
 }
 
-@SuppressLint("MissingPermission")
 @Composable
 private fun BookingEffectsHandler(
     effects: SharedFlow<BookingUiEffect>,
@@ -287,23 +354,6 @@ private fun BookingEffectsHandler(
     val snackBarHostController = LocalSnackBarHostController.current
     val permissionRequiredMessage =
         stringResource(R.string.booking_location_permission_required)
-
-    fun fetchCurrentLocation() {
-        LocationUtils.getCurrentLocation(
-            context = context,
-            onResult = { address, lat, lng ->
-                viewModel.onLocationSelected(address, lat, lng)
-            },
-            onError = { error ->
-                viewModel.emitEffect(
-                    BookingUiEffect.ShowSnackBar(
-                        context.getString(R.string.booking_location_failed, error.message ?: ""),
-                        isError = true
-                    )
-                )
-            }
-        )
-    }
 
     fun hasLocationPermission(): Boolean {
         return ContextCompat.checkSelfPermission(
@@ -321,8 +371,9 @@ private fun BookingEffectsHandler(
         if (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         ) {
-            // Permission granted, trigger location fetch
-            fetchCurrentLocation()
+            // Permission granted — the ViewModel owns the fetch through the
+            // LocationService and reports the result back through the state.
+            viewModel.onCurrentLocationPermissionGranted()
         } else {
             viewModel.emitEffect(
                 BookingUiEffect.ShowSnackBar(permissionRequiredMessage, isError = true)
@@ -342,7 +393,7 @@ private fun BookingEffectsHandler(
         when (effect) {
             BookingUiEffect.RequestLocation -> {
                 if (hasLocationPermission()) {
-                    fetchCurrentLocation()
+                    viewModel.onCurrentLocationPermissionGranted()
                 } else {
                     locationPermissionLauncher.launch(
                         arrayOf(

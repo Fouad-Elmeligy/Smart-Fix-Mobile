@@ -14,6 +14,17 @@ interface BookingInteractionListener {
     fun onFindServiceClicked()
     fun onGetCurrentLocationClick()
     fun onUseCurrentLocationClicked()
+    /** "Choose on map" option: opens the real map picker screen. */
+    fun onChooseOnMapClicked()
+    /** "Type address manually" option: switches the dialog to a text field. */
+    fun onManualLocationEntryClicked()
+    fun onManualLocationDraftChanged(address: String)
+    /** Leaves manual entry back to the three options. */
+    fun onBackToLocationOptions()
+    /** Saves the typed address with its geocoded coordinates. */
+    fun onManualAddressConfirmed()
+    /** Called by the UI once the location permission has been granted. */
+    fun onCurrentLocationPermissionGranted()
     fun onDismissLocationDialog()
     fun onBottomSheetDismissed()
     fun onConfirmDeletePhoto()

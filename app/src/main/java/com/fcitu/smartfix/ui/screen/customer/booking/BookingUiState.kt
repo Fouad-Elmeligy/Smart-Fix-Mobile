@@ -19,6 +19,12 @@ data class BookingUiState(
     val showDeletePhotoDialog: Boolean = false,
     val photoToDelete: Uri? = null,
     val showLocationDialog: Boolean = false,
+    /** Manual address entry mode of the location dialog (text field + save). */
+    val isManualLocationEntry: Boolean = false,
+    /** Draft of the typed address inside the manual entry mode. */
+    val manualLocationDraft: String = "",
+    /** True while the current position / geocoding is being resolved. */
+    val isLocating: Boolean = false,
     val isLoading: Boolean = false,
     val errorMessage: String? = null
 ) {

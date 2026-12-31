@@ -3,11 +3,14 @@ package com.fcitu.smartfix.ui.screen.customer.booking
 import android.content.Context
 import android.net.Uri
 import com.fcitu.smartfix.R
+import com.fcitu.smartfix.domain.service.LocationService
 import com.fcitu.smartfix.domain.useCase.BookingUseCase
 import com.fcitu.smartfix.ui.shared.BaseViewModel
+import java.util.Locale
 
 class BookingViewModel(
     private val bookingUseCase: BookingUseCase,
+    private val locationService: LocationService,
     private val appContext: Context,
 ) : BaseViewModel<BookingUiState, BookingUiEffect>(BookingUiState()), BookingInteractionListener {
 
@@ -114,17 +117,136 @@ class BookingViewModel(
         }
     }
 
+    // ── Location ───────────────────────────────────────────────────────────
+
     override fun onGetCurrentLocationClick() {
-        updateState { it.copy(showLocationDialog = true) }
+        updateState {
+            it.copy(
+                showLocationDialog = true,
+                isManualLocationEntry = false,
+                manualLocationDraft = ""
+            )
+        }
     }
 
+    /** "Use my current location": the UI asks for the permission first, then
+     *  calls onCurrentLocationPermissionGranted() — the fetch runs here in
+     *  the ViewModel through the LocationService, not in the UI layer. */
     override fun onUseCurrentLocationClicked() {
-        updateState { it.copy(showLocationDialog = false) }
+        updateState {
+            it.copy(
+                showLocationDialog = false,
+                isManualLocationEntry = false,
+                manualLocationDraft = ""
+            )
+        }
         emitEffect(BookingUiEffect.RequestLocation)
     }
 
+    override fun onChooseOnMapClicked() {
+        updateState {
+            it.copy(
+                showLocationDialog = false,
+                isManualLocationEntry = false,
+                manualLocationDraft = ""
+            )
+        }
+        emitEffect(BookingUiEffect.NavigateToMap)
+    }
+
+    override fun onManualLocationEntryClicked() {
+        // Pre-fill with whatever is already typed so editing is comfortable.
+        updateState {
+            it.copy(
+                isManualLocationEntry = true,
+                manualLocationDraft = state.value.location
+            )
+        }
+    }
+
+    override fun onManualLocationDraftChanged(address: String) {
+        updateState { it.copy(manualLocationDraft = address) }
+    }
+
+    override fun onBackToLocationOptions() {
+        updateState {
+            it.copy(isManualLocationEntry = false, manualLocationDraft = "")
+        }
+    }
+
+    /** Saves the typed address, resolving its coordinates right away so the
+     *  order carries a position even when the user never opens the map. */
+    override fun onManualAddressConfirmed() {
+        val addressText = state.value.manualLocationDraft.trim()
+        if (addressText.isBlank() || state.value.isLocating) return
+        tryToExecute(
+            onStart = { updateState { it.copy(isLocating = true) } },
+            execute = {
+                val point = locationService.geocode(addressText)
+                Triple(addressText, point?.latitude, point?.longitude)
+            },
+            onSuccess = { (address, latitude, longitude) ->
+                updateState {
+                    it.copy(
+                        isLocating = false,
+                        showLocationDialog = false,
+                        isManualLocationEntry = false,
+                        manualLocationDraft = ""
+                    )
+                }
+                onLocationSelected(address, latitude, longitude)
+            },
+            onError = { error ->
+                updateState { it.copy(isLocating = false) }
+                emitEffect(
+                    BookingUiEffect.ShowSnackBar(
+                        error.message ?: appContext.getString(R.string.error_unknown),
+                        isError = true
+                    )
+                )
+            }
+        )
+    }
+
+    /** Called by the UI after the location permission is granted. Fetches the
+     *  current position and its readable address through the LocationService. */
+    override fun onCurrentLocationPermissionGranted() {
+        if (state.value.isLocating) return
+        tryToExecute(
+            onStart = { updateState { it.copy(isLocating = true) } },
+            execute = {
+                val point = locationService.getCurrentLocation()
+                val address = locationService.reverseGeocode(point)
+                    ?: formatCoordinates(point.latitude, point.longitude)
+                Triple(address, point.latitude, point.longitude)
+            },
+            onSuccess = { (address, latitude, longitude) ->
+                updateState { it.copy(isLocating = false) }
+                onLocationSelected(address, latitude, longitude)
+            },
+            onError = { error ->
+                updateState { it.copy(isLocating = false) }
+                emitEffect(
+                    BookingUiEffect.ShowSnackBar(
+                        error.message ?: appContext.getString(R.string.error_unknown),
+                        isError = true
+                    )
+                )
+            }
+        )
+    }
+
+    private fun formatCoordinates(latitude: Double, longitude: Double): String =
+        String.format(Locale.US, "%.5f, %.5f", latitude, longitude)
+
     override fun onDismissLocationDialog() {
-        updateState { it.copy(showLocationDialog = false) }
+        updateState {
+            it.copy(
+                showLocationDialog = false,
+                isManualLocationEntry = false,
+                manualLocationDraft = ""
+            )
+        }
     }
 
     override fun onBottomSheetDismissed() {
