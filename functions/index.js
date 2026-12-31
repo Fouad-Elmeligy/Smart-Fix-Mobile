@@ -23,6 +23,11 @@
  *   timeline.pending_confirmation_at   -> deleted
  *   timeline.accepted_at               -> deleted
  *
+ * Every release write carries an updateTime precondition: if the order was
+ * modified after the snapshot read (e.g. the technician accepted in the
+ * last seconds of the window), the write is rejected and the order is left
+ * untouched instead of being overwritten back to PENDING_ASSIGNMENT.
+ *
  * The technician app runs its own 2-minute timer as the fast path; this
  * function is the authoritative fallback when the app is closed/offline.
  */
@@ -47,13 +52,13 @@ exports.releaseExpiredTechnicianOrders = onSchedule("every 1 minutes", async () 
     .limit(200)
     .get();
 
-  const batch = db.batch();
   let released = 0;
+  let skipped = 0;
 
-  snapshot.forEach((doc) => {
+  for (const doc of snapshot.docs) {
     const order = doc.data();
     const pendingAt = order.timeline && order.timeline.pending_confirmation_at;
-    if (typeof pendingAt !== "number" || pendingAt > deadline) return;
+    if (typeof pendingAt !== "number" || pendingAt > deadline) continue;
 
     const technicianId = order.technician && order.technician.id;
 
@@ -68,14 +73,26 @@ exports.releaseExpiredTechnicianOrders = onSchedule("every 1 minutes", async () 
       updates.declined_technician_ids = admin.firestore.FieldValue.arrayUnion(technicianId);
     }
 
-    batch.update(doc.ref, updates);
-    released += 1;
-  });
+    try {
+      // lastUpdateTime precondition: the write fails if anything (an accept,
+      // a decline, another run) touched this order after the snapshot read,
+      // so a just-accepted order is never overwritten back to PENDING_ASSIGNMENT.
+      await doc.ref.update(updates, { lastUpdateTime: doc.updateTime });
+      released += 1;
+    } catch (err) {
+      skipped += 1;
+      console.warn(
+        `Skipped order ${doc.id} (changed after the snapshot read): ${err.message}`
+      );
+    }
+  }
 
-  if (released === 0) return;
-
-  await batch.commit();
-  console.log(
-    `Released ${released} expired order(s) back to ${STATUS_PENDING_ASSIGNMENT}`
-  );
+  if (released > 0) {
+    console.log(
+      `Released ${released} expired order(s) back to ${STATUS_PENDING_ASSIGNMENT}`
+    );
+  }
+  if (skipped > 0) {
+    console.log(`Skipped ${skipped} order(s) that changed after the snapshot read`);
+  }
 });

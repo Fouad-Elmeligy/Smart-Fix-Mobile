@@ -41,6 +41,17 @@ class OrderRepositoryImpl(
         OrderStatus.IN_PROGRESS,
     )
 
+    // Strict stage machine for the active-job flow: the app may only move one
+    // step forward, and CANCELLED is reachable from every active stage. The
+    // guard lives in updateStatus() inside a transaction, so a racing caller
+    // (customer cancel vs technician complete) cannot double-move a status.
+    private val allowedStatusTransitions = mapOf(
+        OrderStatus.ASSIGNED to listOf(OrderStatus.ON_WAY, OrderStatus.CANCELLED),
+        OrderStatus.ON_WAY to listOf(OrderStatus.ARRIVED, OrderStatus.CANCELLED),
+        OrderStatus.ARRIVED to listOf(OrderStatus.IN_PROGRESS, OrderStatus.CANCELLED),
+        OrderStatus.IN_PROGRESS to listOf(OrderStatus.COMPLETED, OrderStatus.CANCELLED),
+    )
+
     override suspend fun getCustomerOrders(): List<Order> {
         val uid = currentCustomerId() ?: throw SessionExpiredException()
         val snap = try {
@@ -243,25 +254,64 @@ class OrderRepositoryImpl(
             .maxByOrNull { it.timeline.createdAt ?: 0L }
     }
 
+    /**
+     * Thin wrapper kept for interface compatibility: it runs through the same
+     * guarded stage machine and technician release as [updateStatus], with no
+     * cancel reason.
+     */
     override suspend fun updateOrderStatus(
         orderId: String,
         status: OrderStatus
     ) {
-        TODO("Not yet implemented")
+        updateStatus(orderId, status, null)
     }
 
+    /**
+     * Appends a batch of before-repair photo local paths to the order in one
+     * write (arrayUnion ignores duplicates). Until Firebase Storage is wired
+     * in, photos follow the existing local-path storage pattern.
+     */
     override suspend fun uploadBeforeRepairPhotos(
         orderId: String,
         photos: List<String>
     ) {
-        TODO("Not yet implemented")
+        if (photos.isEmpty()) return
+        try {
+            ordersCollection.document(orderId)
+                .update(
+                    "repair_photos.before_repair_local_paths",
+                    FieldValue.arrayUnion(*photos.toTypedArray()),
+                )
+                .await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
+        }
     }
 
+    /**
+     * Appends a batch of after-repair photo local paths to the order in one
+     * write (arrayUnion ignores duplicates). Until Firebase Storage is wired
+     * in, photos follow the existing local-path storage pattern.
+     */
     override suspend fun uploadAfterRepairPhotos(
         orderId: String,
         photos: List<String>
     ) {
-        TODO("Not yet implemented")
+        if (photos.isEmpty()) return
+        try {
+            ordersCollection.document(orderId)
+                .update(
+                    "repair_photos.after_repair_local_paths",
+                    FieldValue.arrayUnion(*photos.toTypedArray()),
+                )
+                .await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
+        }
     }
 
     override suspend fun create(order: Order): String {
@@ -385,31 +435,74 @@ class OrderRepositoryImpl(
             awaitClose { reg.remove() }
         }
 
+    /**
+     * Moves an active order one step forward through the strict stage machine:
+     * ASSIGNED -> ON_WAY -> ARRIVED -> IN_PROGRESS -> COMPLETED, with
+     * CANCELLED reachable from every active stage. Anything else throws.
+     *
+     * Runs in a transaction so two racing callers (customer cancel vs
+     * technician complete) cannot both pass validation. On COMPLETED or
+     * CANCELLED the technician document is released in the SAME atomic write:
+     * is_on_job=false, is_available=true — the reset that was missing and
+     * kept technicians permanently busy after their first job.
+     */
     override suspend fun updateStatus(
         orderId: String,
         status: OrderStatus,
         cancelReason: String?
     ) {
-        val now = System.currentTimeMillis()
-        val updates = mutableMapOf<String, Any>(
-            "status" to status.name,
-            "updated_at" to now
-        )
-        when (status) {
-            OrderStatus.ASSIGNED -> updates["timeline.accepted_at"] = now
-            OrderStatus.ON_WAY -> updates["timeline.on_way_at"] = now
-            OrderStatus.ARRIVED -> updates["timeline.arrived_at"] = now
-            OrderStatus.IN_PROGRESS -> updates["timeline.started_at"] = now
-            OrderStatus.COMPLETED -> updates["timeline.completed_at"] = now
-            OrderStatus.CANCELLED -> {
-                if (cancelReason != null) updates["cancel_reason"] = cancelReason
-            }
-
-            else -> {}
-        }
+        val orderRef = ordersCollection.document(orderId)
         try {
-            ordersCollection.document(orderId).update(updates).await()
+            db.runTransaction(Transaction.Function<Void> { tx ->
+                val snap = tx.get(orderRef)
+                if (!snap.exists()) {
+                    throw NotFoundException("Order $orderId not found")
+                }
+                val current = snap.getString("status")
+                    ?.let { name -> OrderStatus.entries.firstOrNull { it.name == name } }
+                if (current == null || current !in allowedStatusTransitions) {
+                    throw InvalidRequestException("This order cannot move from its current state")
+                }
+                if (status !in (allowedStatusTransitions[current] ?: emptyList())) {
+                    throw InvalidRequestException(
+                        "Cannot move the order from ${current.name} to ${status.name}"
+                    )
+                }
+                val now = System.currentTimeMillis()
+                val updates = mutableMapOf<String, Any>(
+                    "status" to status.name,
+                    "updated_at" to now,
+                )
+                when (status) {
+                    OrderStatus.ON_WAY -> updates["timeline.on_way_at"] = now
+                    OrderStatus.ARRIVED -> updates["timeline.arrived_at"] = now
+                    OrderStatus.IN_PROGRESS -> updates["timeline.started_at"] = now
+                    OrderStatus.COMPLETED -> updates["timeline.completed_at"] = now
+                    OrderStatus.CANCELLED -> {
+                        if (cancelReason != null) updates["cancel_reason"] = cancelReason
+                    }
+
+                    else -> {}
+                }
+                tx.update(orderRef, updates)
+                val technicianId = snap.getString("technician.id")
+                if (technicianId != null &&
+                    (status == OrderStatus.COMPLETED || status == OrderStatus.CANCELLED)
+                ) {
+                    tx.update(
+                        techniciansCollection.document(technicianId),
+                        mapOf(
+                            "is_available" to true,
+                            "is_on_job" to false,
+                            "updated_at" to now,
+                        ),
+                    )
+                }
+                null
+            }).await()
         } catch (e: CancellationException) {
+            throw e
+        } catch (e: SmartFixException) {
             throw e
         } catch (e: Exception) {
             throw mapFirebaseException(e)
@@ -423,6 +516,12 @@ class OrderRepositoryImpl(
      * customer's history stay readable, plus timeline.pending_confirmation_at
      * which the server-side Cloud Function uses as the authoritative timeout
      * source.
+     *
+     * Guard inside the transaction: the customer cannot re-pick a technician
+     * who already declined this order — declined_technician_ids is checked
+     * server-side, not only in the (possibly stale) customer UI. This closes
+     * the back door through which a declined card could reappear on the
+     * technician's home screen.
      */
     override suspend fun assignTechnician(
         orderId: String,
@@ -465,6 +564,10 @@ class OrderRepositoryImpl(
                 }
                 if (snap.getString("status") != OrderStatus.PENDING_ASSIGNMENT.name) {
                     throw InvalidRequestException("This order is no longer waiting for a technician")
+                }
+                val declinedIds = snap.get("declined_technician_ids") as? List<*>
+                if (declinedIds != null && technicianId in declinedIds) {
+                    throw InvalidRequestException("This technician is no longer available for this order")
                 }
                 val now = System.currentTimeMillis()
                 tx.update(

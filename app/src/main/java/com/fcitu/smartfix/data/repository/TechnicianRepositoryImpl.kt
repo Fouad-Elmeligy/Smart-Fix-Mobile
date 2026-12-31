@@ -115,13 +115,46 @@ class TechnicianRepositoryImpl(
             awaitClose { reg.remove() }
         }
 
+    /**
+     * One-shot technician search for the customer-side browse screens:
+     * optional category, optional minimum rating, ordered by rating, cursor
+     * pagination through [startAfterId]. Needs the service_category +
+     * average_rating composite index only when a category filter is applied.
+     */
     override suspend fun search(
         category: ServiceCategory?,
         minRating: Float?,
         limit: Int,
         startAfterId: String?
     ): List<Technician> {
-        TODO("Not yet implemented")
+        var query: Query = techniciansCollection
+        if (category != null) {
+            query = query.whereEqualTo("service_category", category.name)
+        }
+        if (minRating != null) {
+            query = query.whereGreaterThanOrEqualTo("average_rating", minRating)
+        }
+        query = query
+            .orderBy("average_rating", Query.Direction.DESCENDING)
+            .limit(limit.coerceIn(1, 100))
+        if (startAfterId != null) {
+            val cursor = try {
+                techniciansCollection.document(startAfterId).get().await()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                throw mapFirebaseException(e)
+            }
+            if (cursor.exists()) query = query.startAfter(cursor)
+        }
+        val snap = try {
+            query.get().await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw mapFirebaseException(e)
+        }
+        return snap.documents.mapNotNull { it.toObject<TechnicianDto>()?.toEntity() }
     }
 
     override suspend fun update(updates: Map<String, Any>) {
