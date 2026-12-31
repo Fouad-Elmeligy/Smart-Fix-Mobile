@@ -107,10 +107,11 @@ class BookingUseCase(
      * files afterwards. Without an uploader the local paths are returned
      * as-is (photos remain device-local).
      *
-     * Specific SmartFixException messages from the uploader (missing/empty/
-     * oversized file, unsupported format, or Cloudinary's own error message)
-     * pass through unchanged; unexpected IO failures get the generic
-     * network wording instead.
+     * Specific SmartFixException messages from the uploader (offline/timeout,
+     * missing/empty/oversized file, unsupported format, or Cloudinary's own
+     * error message) pass through unchanged; truly unexpected failures get
+     * one generic wording as a final safety net. Cancelling the booking
+     * (leaving the screen) also cleans up the local copies before rethrowing.
      */
     private suspend fun persistPhotos(photos: List<Uri>): List<String> {
         val localPaths = savePhotos(photos)
@@ -120,16 +121,19 @@ class BookingUseCase(
             localPaths.forEach { File(it).delete() }
             urls
         } catch (e: CancellationException) {
+            // The user left the screen: no order is created and the uploads
+            // are cancelled, so the local copies have no future use.
+            localPaths.forEach { File(it).delete() }
             throw e
         } catch (e: SmartFixException) {
             // The uploader already produced a user-facing, specific message —
-            // don't bury it under the generic network wording.
+            // don't bury it under a generic wording.
             localPaths.forEach { File(it).delete() }
             throw e
         } catch (e: Exception) {
             localPaths.forEach { File(it).delete() }
             throw SmartFixException(
-                "Couldn't upload the selected photos, please check your internet connection and try again"
+                "Something went wrong while uploading the selected photos, please try again"
             )
         }
     }
