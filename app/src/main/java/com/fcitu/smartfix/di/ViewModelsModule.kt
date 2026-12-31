@@ -2,6 +2,7 @@ package com.fcitu.smartfix.di
 
 import com.fcitu.smartfix.ui.screen.customer.booking.BookingViewModel
 import com.fcitu.smartfix.ui.screen.customer.home.HomeViewModel
+import com.fcitu.smartfix.ui.screen.customer.map.MapPickerViewModel
 import com.fcitu.smartfix.ui.screen.customer.myorders.MyOrdersViewModel
 import com.fcitu.smartfix.ui.screen.customer.profile.CustomerProfileViewModel
 import com.fcitu.smartfix.ui.screen.customer.techniciansList.TechnicianListViewModel
@@ -18,6 +19,7 @@ val viewModelsModule = module {
     viewModelOf(::LoginScreenViewModel)
     viewModelOf(::HomeViewModel)
     viewModelOf(::BookingViewModel)
+    viewModelOf(::MapPickerViewModel)
     viewModelOf(::TechnicianListViewModel)
     viewModelOf(::MyOrdersViewModel)
     viewModelOf(::OrderDetailsViewModel)

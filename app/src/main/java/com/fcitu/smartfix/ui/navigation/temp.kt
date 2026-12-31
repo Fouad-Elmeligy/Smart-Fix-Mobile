@@ -9,10 +9,6 @@ fun CustomerHomeScreen(onServiceSelected: (String) -> Unit) {
 }
 
 @Composable
-fun MapScreen(onBack: () -> Unit, onLocationSelected: (String, Double, Double) -> Unit) {
-}
-
-@Composable
 fun CustomerOrdersScreen(onOrderClick: (String) -> Unit) {
 }
 

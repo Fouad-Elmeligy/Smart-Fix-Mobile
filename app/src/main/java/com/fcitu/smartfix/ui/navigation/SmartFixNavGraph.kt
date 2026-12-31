@@ -34,6 +34,7 @@ import com.fcitu.smartfix.ui.designSystem.components.snackBar.LocalSnackBarHostC
 import com.fcitu.smartfix.ui.designSystem.components.snackBar.SnackBarHostController
 import com.fcitu.smartfix.ui.designSystem.components.text.Text
 import com.fcitu.smartfix.ui.screen.customer.home.HomeScreen
+import com.fcitu.smartfix.ui.screen.customer.map.MapPickerScreen
 import com.fcitu.smartfix.ui.screen.customer.myorders.MyOrdersScreen
 import com.fcitu.smartfix.ui.screen.customer.profile.CustomerProfileScreen
 import com.fcitu.smartfix.ui.screen.customer.profile.CustomerProfileViewModel
@@ -197,7 +198,7 @@ fun SmartFixNavGraph() {
                     }
 
                     composable<Route.Map> {
-                        MapScreen(
+                        MapPickerScreen(
                             onBack = { navController.popBackStack() },
                             onLocationSelected = { address, lat, lng ->
                                 navController.previousBackStackEntry?.savedStateHandle?.set("selected_location", address)
