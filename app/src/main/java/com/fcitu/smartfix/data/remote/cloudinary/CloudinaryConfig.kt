@@ -18,7 +18,7 @@ package com.fcitu.smartfix.data.remote.cloudinary
 object CloudinaryConfig {
     const val CLOUD_NAME = ""
     const val UPLOAD_PRESET = ""
-    const val FOLDER = "smartfix/problem_photos"
+    const val FOLDER = "Fannio/problem_photos"
 
     val isConfigured: Boolean
         get() = CLOUD_NAME.isNotBlank() && UPLOAD_PRESET.isNotBlank()
